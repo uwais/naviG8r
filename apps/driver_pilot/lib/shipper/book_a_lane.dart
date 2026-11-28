@@ -455,6 +455,7 @@ class _CustomerBookShipmentScreenState
           orderId: orderId,
           amountPaise: amountPaise,
           shipmentId: shipmentId,
+          contact: CustomerSession.userPhoneWithCountryCode,
         );
         checkoutOpened = true;
       } else if (shipmentId != null && mounted) {
