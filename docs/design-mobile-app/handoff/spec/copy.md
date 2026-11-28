@@ -167,7 +167,7 @@ Tabs for the office: Home, Bookings, Trips, Publish, Profile. Tabs for drivers: 
 | Element | Copy | Notes |
 |---|---|---|
 | Home | Home · NEEDS YOU · Accept a booking · [Shipper], [weight], on your [route] trip, leaves [dates]. · Review booking · Assign a driver · [route] · Leaves [dates] · Start a trip · Waiting for [Shipper]'s e-way bill · Waiting for e-way bills (in place of Start a trip while a bill is not final; listed under NEEDS YOU only when the office can change the trip's truck, otherwise under the heading Waiting on shippers) · Waiting on shippers · Nothing needs you right now. · Today | Signed-in home has no sign-in, register or developer links. No add-truck task: the shipper adds the truck (owner decision, 18 Oct 2026). No Start a trip and no Waiting line for a trip while a booking on it waits to be accepted: its Accept a booking task is the next step (owner, 23 Oct 2026). A waiting booking the server marks not ready to accept (the shipper has not finished paying) does not hold the trip, and has no Accept a booking task (owner, 23 Oct 2026) |
-| Bookings list | Bookings · Needs you ([n]) · Active · Done · [Shipper] · [pickup] to [drop] · Leaves [dates] · [weight] · E-way bill: needed \| not needed · Next: [action]. · Truck not on bill · Next: [Shipper] adds the truck to the e-way bill. · Waiting for the shipper's payment | Whole card opens. A bill without the truck is Active, not Needs you. Waiting for the shipper's payment is the status of a waiting booking the server marks not ready to accept, on the Bookings list, the booking screen and the trip screen, with no amount (owner, 28 Nov 2026). A driver reads Waiting for the shipper instead, never a payment word |
+| Bookings list | Bookings · Needs you ([n]) · Active · Done · [Shipper] · [pickup] to [drop] · Leaves [dates] · [weight] · E-way bill: needed \| not needed · Next: [action]. · Truck not on bill · Next: [Shipper] adds the truck to the e-way bill. · Waiting for the shipper's payment | Whole card opens. A bill without the truck is Active, not Needs you. Waiting for the shipper's payment is the status of a waiting booking the server marks not ready to accept, on the Bookings list, the booking screen and the trip screen, with no amount (owner, 28 Nov 2026). Such a booking is listed under Active, not Needs you, and has no Next line, as Home gives it no task. A driver reads Waiting for the shipper instead, never a payment word |
 | Booking title | BOOKING · [Shipper] | Was "Proof of delivery" |
 | Booking facts | Pickup · Drop · Weight · E-way bill: Needed. [Shipper] makes it. \| Not needed (shipper said so). |  |
 | Steps | Accept and choose the truck · Truck on the e-way bill · Driver assigned and trip started · Confirm delivery · Payment released |  |
@@ -382,6 +382,8 @@ DARK PATTERN SCREEN — unpaid bookings say what they are — 2026-11-28
 Screened: the Bookings list, booking screen and trip screen words for a booking not ready to
   accept; the shipper's Home row, Shipments cards and My loads line; the carrier's New shipper
   load timing. Written with the build from Rishabh's 28 Nov decisions, not before them.
+  Re-screened in the review fix round for the Bookings list group and Next line, and for
+  message alerts before the booking is ready; all eleven questions read again, no new finding.
 Verdict: PASS
 Passes: 1 Accept is off with its reason wherever the server would refuse it, and on for a paid
   booking; 2 no comparison; 3 no cost shown or changed, the office sees no amount; 4 "Pay by
@@ -389,10 +391,13 @@ Passes: 1 Accept is off with its reason wherever the server would refuse it, and
   later than the time shown, so the words never overstate; 5 no defaults; 6 exit unchanged (the
   shipment screen's pay or cancel line); 7 no decline button added; 8 every shipper surface now
   says Not paid as the shipment screen does, and the Next line says the carrier can accept once
-  the shipper pays, so list and screen agree; 9 the only new data is the payment's status on the
+  the shipper pays, so list and screen agree; on the carrier's Bookings list an unpaid booking
+  sits under Active with no Next line, so the list no longer says "Next: accept." over an Accept
+  that is off (closes the 23 Oct batch 2 finding 1); 9 the only new data is the payment's status on the
   shipper's own list, never a carrier's; 10 no payout involved; drivers get no payment words;
   11 "we tell your office about a booking once the shipper has paid, so it is never asked to act
-  on one it cannot accept" can be said to both sides' faces.
+  on one it cannot accept" can be said to both sides' faces; until then a shipper's message stays
+  in the conversation but sends the office no alert.
 Findings: none
 Accepted risks: none
 ```

@@ -104,9 +104,17 @@ void main() {
         _signIn(subrole, allowed);
         await mountCarrierApp(tester, '/driver/shipments',
             size: const Size(800, 3000));
-        expect(find.text(_officeWords), findsOneWidget);
         expect(find.text('Waiting for you'), findsOneWidget,
             reason: 'the finished booking still waits for the office');
+        expect(find.text('Needs you (1)'), findsOneWidget,
+            reason: 'only the finished booking needs the office');
+        expect(find.text(_officeWords), findsNothing);
+        await tester.tap(find.text('Active'));
+        await tester.pumpAndSettle();
+        expect(find.text(_officeWords), findsOneWidget,
+            reason: 'the unpaid booking is listed with the active ones');
+        expect(find.textContaining('accept'), findsNothing,
+            reason: 'its card never says to accept while Accept is off');
         expect(screenWords(tester), isNot(contains('₹')));
       });
 

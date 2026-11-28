@@ -949,14 +949,19 @@ _BookingGroup _bookingGroup(Map<String, dynamic> booking) {
   if (status == "PENDING_RELEASE" || status == "DELIVERED") {
     return _BookingGroup.done;
   }
-  if (status == "PENDING_CARRIER_ACCEPT") return _BookingGroup.needsYou;
+  // A booking the shipper has not paid for yet is not the office's to act on, as on Home (_officeTasks).
+  if (status == "PENDING_CARRIER_ACCEPT" && booking["readyToAccept"] != false) {
+    return _BookingGroup.needsYou;
+  }
   return _BookingGroup.active;
 }
 
 /// The "Next:" line on a card, or null when nothing is waiting. The shipper adds the truck to the
-/// e-way bill, so that card only says so (owner decision, 18 Oct 2026).
+/// e-way bill, so that card only says so (owner decision, 18 Oct 2026). An unpaid booking's status
+/// already says what it waits for, and Accept is off, so it has no "Next:" line.
 String? _bookingNextWords(Map<String, dynamic> booking) {
   if (booking["status"] == "PENDING_CARRIER_ACCEPT") {
+    if (booking["readyToAccept"] == false) return null;
     return _tripNamesTruck(booking) ? "accept." : "accept and choose the truck.";
   }
   if (_truckMissingFromBill(booking)) {

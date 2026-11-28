@@ -67,8 +67,16 @@ void main() {
       signInAsOwner();
       answer(bookings: [waitingForShipper()], trips: [trip()]);
       await mountRouted(tester, const DriverShipmentsScreen());
+      expect(find.text('Needs you (0)'), findsOneWidget,
+          reason: 'nothing waits for the office until the shipper pays');
+      expect(find.text(_waitingWords), findsNothing);
+      await tester.tap(find.text('Active'));
+      await tester.pumpAndSettle();
       expect(find.text(_waitingWords), findsOneWidget);
       expect(find.text('Waiting for you'), findsNothing);
+      expect(find.textContaining('accept'), findsNothing,
+          reason: 'the card never says to accept while Accept is off');
+      expect(find.textContaining('Next:'), findsNothing);
       expect(screenWords(tester), isNot(contains('₹')));
     });
 
