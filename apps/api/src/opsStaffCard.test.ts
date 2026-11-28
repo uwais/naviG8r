@@ -1,0 +1,292 @@
+// The "NaviG8r staff" card of the redesigned page, which /admin now serves: Add staff first with its own reason,
+// then the staff list, where each row saves on its own. Errors show where they were caused, in plain words.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { httpFixture } from "../test/httpFixtures.ts";
+import { FakePage, inlineScript, type FakeElement } from "../test/fakePage.ts";
+import { registerCustomerUser } from "./services.ts";
+
+type Fixture = Awaited<ReturnType<typeof httpFixture>>;
+const submit = { preventDefault() {} };
+const codeShaped = /\b[a-z]+_[a-z_]+\b/;
+
+async function openAs(f: Fixture, token: string | undefined, path = "/admin"): Promise<FakePage> {
+  const page = new FakePage(f.base);
+  if (token) page.session.set("navig8r_access", token);
+  page.run(inlineScript(await (await fetch(f.base + path)).text()));
+  await page.settle();
+  return page;
+}
+
+function staffRow(page: FakePage, name: string): FakeElement {
+  const row = page.byId("staffListBody").querySelectorAll("article").find(article => article.getAttribute("aria-label") === name);
+  assert.ok(row, `a row for ${name}`);
+  return row;
+}
+const box = (row: FakeElement, role: string) => row.querySelectorAll("input").find(input => input.value === role)!;
+const reasonOf = (row: FakeElement) => row.querySelectorAll("select")[0]!;
+const notSavedShown = (row: FakeElement) => row.querySelectorAll("span").some(span => span.textContent === "Not saved yet" && span.visible);
+function tick(row: FakeElement, role: string, checked: boolean) {
+  box(row, role).checked = checked;
+  box(row, role).onchange?.(submit);
+}
+async function addStaff(page: FakePage, fields: { name?: string; country?: string; phone?: string; roles?: string[]; reason?: string }) {
+  page.byId("addStaffName").value = fields.name ?? "";
+  page.byId("addStaffCountry").value = fields.country ?? "+91";
+  page.byId("addStaffPhone").value = fields.phone ?? "";
+  for (const role of ["OPS", "FINANCE"]) page.byId("addStaff" + role).checked = (fields.roles ?? []).includes(role);
+  page.byId("addStaffReason").value = fields.reason ?? "";
+  await page.byId("addStaffForm").onsubmit?.(submit);
+  await page.settle();
+}
+const writes = (page: FakePage) => page.requests.filter(request => request.method !== "GET");
+
+test("/admin serves the redesigned page with the same security headers as /ops/beta; the older pages stay as they were", async t => {
+  const f = await httpFixture(t);
+  const admin = await fetch(f.base + "/admin"), beta = await fetch(f.base + "/ops/beta");
+  for (const header of ["content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"]) {
+    assert.ok(admin.headers.get(header), header);
+    assert.equal(admin.headers.get(header), beta.headers.get(header), header);
+  }
+  assert.equal(await admin.text(), await beta.text());
+  for (const path of ["/admin/v2", "/ops/v2", "/ops"]) assert.ok((await (await fetch(f.base + path)).text()).includes('<section id="staffManagement" hidden>'), path);
+  for (const path of ["/admin/v1", "/ops/v1"]) assert.ok((await (await fetch(f.base + path)).text()).includes("/v1/roles"), `${path} keeps the by-ID roles tool`);
+});
+
+test("the redesigned page has no by-ID roles form, and Add staff comes before the staff list", async t => {
+  const f = await httpFixture(t);
+  const html = await (await fetch(f.base + "/admin")).text();
+  for (const gone of ["/v1/roles", "Organization ID", "Team access", "roleForm"]) assert.equal(html.includes(gone), false, gone);
+  assert.ok(html.indexOf('id="addStaffForm"') > 0 && html.indexOf('id="addStaffForm"') < html.indexOf('id="staffListBody"'));
+  assert.match(html, /<select id="addStaffReason"[^>]*><option value="">Choose a reason<\/option><option value="NEW_STAFF">New staff<\/option><option value="ROLE_CHANGE">Role change<\/option><option value="STAFF_LEFT">Left NaviG8r<\/option><\/select>/);
+  assert.equal(html.includes('id="addStaffADMIN"'), false, "Admin is given from the list, not the add form");
+});
+
+test("an admin sees Add staff and the staff list; each row has its own ticks, reason and Save, with nothing chosen for them", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  assert.equal(page.byId("addStaffForm").hidden, false);
+  assert.equal(page.byId("staffOff").hidden, true);
+  assert.equal(page.byId("staffListCount").textContent, "3 people");
+  const row = staffRow(page, "Synthetic OPS");
+  assert.ok(row.textContent.includes("+91 number ending"), row.textContent);
+  assert.deepEqual(row.querySelectorAll("input").map(input => [input.value, input.checked]), [["ADMIN", false], ["OPS", true], ["FINANCE", false]]);
+  assert.deepEqual(reasonOf(row).querySelectorAll("option").map(option => [option.value, option.textContent]),
+    [["", "Choose a reason"], ["NEW_STAFF", "New staff"], ["ROLE_CHANGE", "Role change"], ["STAFF_LEFT", "Left NaviG8r"]]);
+  assert.equal(reasonOf(row).value, "");
+  assert.ok(page.visibleButton("Save roles", row));
+  assert.ok(page.visibleButton("Remove from staff", row));
+});
+
+test("Add staff sends the chosen reason's code and puts the new person at the top without redrawing the other rows", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  const opsRow = staffRow(page, "Synthetic OPS");
+  assert.equal(notSavedShown(opsRow), false);
+  tick(opsRow, "OPS", false);
+  assert.equal(notSavedShown(opsRow), true);
+
+  await addStaff(page, { name: "Synthetic US Staff", country: "+1", phone: "(202) 555-0143", roles: ["FINANCE"], reason: "NEW_STAFF" });
+  assert.equal(page.byId("addStaffResult").textContent, "Synthetic US Staff is now staff. They can sign in on this page with their phone.");
+  assert.equal(page.focused, page.byId("addStaffResult").children[0]);
+  const created = [...f.store.auditEvents.values()].find(e => e.action === "STAFF_USER_CREATED");
+  assert.equal(created?.reasonCode, "NEW_STAFF");
+  const rows = page.byId("staffListBody").querySelectorAll("article");
+  assert.equal(rows[0]?.getAttribute("aria-label"), "Synthetic US Staff");
+  assert.ok(rows[0]!.textContent.includes("+1 number ending 0143"));
+  assert.ok(opsRow.isConnected, "the other rows were not redrawn");
+  assert.equal(box(opsRow, "OPS").checked, false, "an unsaved untick elsewhere is kept");
+  assert.equal(page.byId("staffListCount").textContent, "4 people");
+  assert.equal(page.requests.filter(request => request.path === "/v1/ops/staff" && request.method === "GET").length, 1, "the list is not reloaded");
+  for (const id of ["addStaffName", "addStaffPhone", "addStaffReason"]) assert.equal(page.byId(id).value, "", id);
+  assert.equal(page.byId("addStaffFINANCE").checked, false);
+});
+
+test("Add staff shows each missing answer at its field and focuses the first one, sending nothing", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  await addStaff(page, {});
+  assert.equal(page.byId("addStaffNameError").textContent, "Enter the person's name.");
+  assert.equal(page.byId("addStaffPhoneError").textContent, "Enter their phone number.");
+  assert.equal(page.byId("addStaffRolesError").textContent, "Tick at least one role.");
+  assert.equal(page.byId("addStaffReasonError").textContent, "Choose a reason.");
+  assert.equal(page.focused, page.byId("addStaffName"));
+  assert.equal(page.byId("addStaffName").getAttribute("aria-invalid"), "true");
+
+  await addStaff(page, { name: "Synthetic Person", phone: "2025550143", country: "+1", roles: ["OPS"] });
+  assert.equal(page.byId("addStaffNameError").textContent, "");
+  assert.equal(page.byId("addStaffName").getAttribute("aria-invalid"), null);
+  assert.equal(page.byId("addStaffReasonError").textContent, "Choose a reason.");
+  assert.equal(page.focused, page.byId("addStaffReason"));
+  assert.deepEqual(writes(page), []);
+  assert.equal(page.byId("pageMessage").textContent, "", "nothing goes to the top of the page");
+});
+
+test("Add staff shows the server's refusals at the field that caused them, in plain words", async t => {
+  const f = await httpFixture(t);
+  registerCustomerUser(f.store, { fullName: "Synthetic Existing Person", phone: "8000000031" });
+  const page = await openAs(f, f.tokens.admin);
+  const cases = [
+    [{ name: f.finance.user.fullName, phone: f.finance.user.phone }, "Phone", "This person is already staff. Change their roles in their row in the staff list."],
+    [{ name: "Synthetic Shipper A", phone: f.shipperA.user.phone }, "Phone", "This number belongs to a shipper or carrier account. Staff need a different number."],
+    [{ name: "Typed Name", phone: "8000000031" }, "Name", "This number already has an account under a different name. Check the number, or ask the person for the name on their account."],
+  ] as const;
+  for (const [fields, field, words] of cases) {
+    await addStaff(page, { ...fields, roles: ["OPS"], reason: "NEW_STAFF" });
+    assert.equal(page.byId(`addStaff${field}Error`).textContent, words);
+    assert.equal(page.focused, page.byId(`addStaff${field}`));
+    assert.equal(page.focused?.disabled, false, "a browser does not focus a disabled field");
+    assert.equal(page.byId("addStaffResult").textContent, "");
+    assert.equal(page.byId("pageMessage").textContent, "");
+  }
+  assert.equal(page.byId("addStaffName").value, "Typed Name", "a refused add keeps what was typed");
+});
+
+test("Save on one row saves only that row and redraws it from the server's reply; other rows keep their unsaved ticks", async t => {
+  const f = await httpFixture(t);
+  f.store.membershipRoles.set(`${f.finance.user.id}:${f.finance.orgId}`, ["ADMIN", "FINANCE"]);
+  const page = await openAs(f, f.tokens.admin);
+  const adminRow = staffRow(page, "Synthetic ADMIN");
+  tick(adminRow, "ADMIN", false);
+
+  const financeRow = staffRow(page, "Synthetic FINANCE");
+  tick(financeRow, "ADMIN", false);
+  reasonOf(financeRow).value = "ROLE_CHANGE";
+  await page.click(page.visibleButton("Save roles", financeRow)!);
+
+  assert.deepEqual(writes(page).map(request => [request.method, request.path]), [["PUT", `/v1/ops/staff/${f.finance.user.id}`]]);
+  assert.equal(page.requests.filter(request => request.path === "/v1/ops/staff").length, 1, "the list is not reloaded");
+  assert.deepEqual(f.store.membershipRoles.get(`${f.finance.user.id}:${f.finance.orgId}`), ["FINANCE"]);
+  assert.equal([...f.store.auditEvents.values()].find(e => e.action === "ROLE_REMOVED")?.reasonCode, "ROLE_CHANGE");
+  assert.ok(financeRow.textContent.includes("Saved. Synthetic FINANCE now has Finance."), financeRow.textContent);
+  assert.equal(notSavedShown(financeRow), false);
+  assert.deepEqual(financeRow.querySelectorAll("input").map(input => input.checked), [false, false, true]);
+  assert.equal(reasonOf(financeRow).value, "", "the next change asks for its own reason");
+
+  assert.ok(adminRow.isConnected);
+  assert.equal(box(adminRow, "ADMIN").checked, false, "the unsaved untick in the other row is kept");
+  assert.equal(notSavedShown(adminRow), true);
+  assert.deepEqual(f.store.membershipRoles.get(`${f.admin.user.id}:${f.admin.orgId}`), ["ADMIN"]);
+});
+
+test("a refused Save says why inside the row in plain words and puts that row's ticks back", async t => {
+  const f = await httpFixture(t);
+  f.store.membershipRoles.set(`${f.admin.user.id}:${f.admin.orgId}`, ["ADMIN", "OPS"]);
+  const page = await openAs(f, f.tokens.admin);
+  const row = staffRow(page, "Synthetic ADMIN");
+  tick(row, "ADMIN", false);
+  reasonOf(row).value = "ROLE_CHANGE";
+  await page.click(page.visibleButton("Save roles", row)!);
+  assert.ok(row.textContent.includes("NaviG8r needs at least one admin. Make someone else an admin first."), row.textContent);
+  assert.equal(box(row, "ADMIN").checked, true, "the row shows the roles the server still has");
+  assert.equal(notSavedShown(row), false);
+  assert.equal(page.focused, page.visibleButton("Save roles", row));
+  assert.equal(page.focused?.disabled, false, "a browser does not focus a disabled button");
+  assert.equal(page.byId("pageMessage").textContent, "");
+  assert.deepEqual(f.store.membershipRoles.get(`${f.admin.user.id}:${f.admin.orgId}`), ["ADMIN", "OPS"]);
+});
+
+test("Save needs a reason and at least one tick, said in the row at that field, sending nothing", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  const row = staffRow(page, "Synthetic OPS");
+  tick(row, "FINANCE", true);
+  await page.click(page.visibleButton("Save roles", row)!);
+  assert.ok(row.textContent.includes("Choose a reason."), row.textContent);
+  assert.equal(page.focused, reasonOf(row));
+  assert.equal(reasonOf(row).getAttribute("aria-invalid"), "true");
+
+  tick(row, "OPS", false);
+  tick(row, "FINANCE", false);
+  reasonOf(row).value = "ROLE_CHANGE";
+  await page.click(page.visibleButton("Save roles", row)!);
+  assert.ok(row.textContent.includes("Tick at least one role. To take Synthetic OPS off staff, use Remove from staff."), row.textContent);
+  assert.equal(row.textContent.includes("Choose a reason."), false);
+  assert.equal(page.focused, box(row, "ADMIN"));
+  assert.deepEqual(writes(page), []);
+});
+
+test("Remove from staff takes the person off with the chosen reason; removing the last admin is refused in the row", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  const opsRow = staffRow(page, "Synthetic OPS");
+  await page.click(page.visibleButton("Remove from staff", opsRow)!);
+  assert.ok(opsRow.textContent.includes("Choose a reason."));
+  assert.deepEqual(writes(page), []);
+
+  reasonOf(opsRow).value = "STAFF_LEFT";
+  await page.click(page.visibleButton("Remove from staff", opsRow)!);
+  assert.ok(opsRow.textContent.includes("Synthetic OPS is no longer staff."), opsRow.textContent);
+  assert.deepEqual(f.store.membershipRoles.get(`${f.ops.user.id}:${f.ops.orgId}`), []);
+  assert.equal([...f.store.auditEvents.values()].find(e => e.action === "ROLE_REMOVED")?.reasonCode, "STAFF_LEFT");
+  assert.equal(page.byId("staffListCount").textContent, "2 people");
+
+  const adminRow = staffRow(page, "Synthetic ADMIN");
+  reasonOf(adminRow).value = "STAFF_LEFT";
+  await page.click(page.visibleButton("Remove from staff", adminRow)!);
+  assert.ok(adminRow.textContent.includes("NaviG8r needs at least one admin. Make someone else an admin first."), adminRow.textContent);
+  assert.deepEqual(f.store.membershipRoles.get(`${f.admin.user.id}:${f.admin.orgId}`), ["ADMIN"]);
+});
+
+test("a row whose person left the staff list meanwhile says so in plain words, never as a code", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  const row = staffRow(page, "Synthetic OPS");
+  f.store.memberships.delete(`${f.ops.user.id}:${f.ops.orgId}`);
+  reasonOf(row).value = "ROLE_CHANGE";
+  tick(row, "FINANCE", true);
+  await page.click(page.visibleButton("Save roles", row)!);
+  assert.ok(row.textContent.includes("This person is no longer on the staff list. Reload the staff list."), row.textContent);
+  assert.equal(codeShaped.test(row.textContent), false, row.textContent);
+});
+
+test("removing your own Admin redraws the page to what your roles now allow", async t => {
+  const f = await httpFixture(t);
+  f.store.membershipRoles.set(`${f.finance.user.id}:${f.finance.orgId}`, ["ADMIN", "FINANCE"]);
+  f.store.membershipRoles.set(`${f.admin.user.id}:${f.admin.orgId}`, ["ADMIN", "OPS"]);
+  const page = await openAs(f, f.tokens.admin);
+  const row = staffRow(page, "Synthetic ADMIN");
+  tick(row, "ADMIN", false);
+  reasonOf(row).value = "ROLE_CHANGE";
+  await page.click(page.visibleButton("Save roles", row)!);
+  assert.equal(page.byId("addStaffForm").hidden, true);
+  assert.equal(page.byId("staffOff").hidden, false);
+  assert.ok(page.byId("staffOff").textContent.includes("Only an admin can add or change NaviG8r staff. You hold OPS."));
+  assert.equal(page.byId("pageMessage").textContent, "Saved. You are no longer an admin, so the page now shows only what your roles allow.");
+});
+
+test("someone who is not NaviG8r staff sees only the staff-only line and Sign out", async t => {
+  const f = await httpFixture(t);
+  f.store.membershipRoles.set(`${f.ops.user.id}:${f.ops.orgId}`, []);
+  for (const token of [f.tokens.shipperA, f.tokens.carrierA, f.tokens.ops]) {
+    const page = await openAs(f, token);
+    assert.equal(page.byId("notice").hidden, false);
+    assert.equal(page.byId("noticeText").textContent, "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.");
+    assert.equal(page.byId("noticeHelp").textContent, "");
+    assert.equal(page.byId("sections").hidden, true);
+    assert.equal(page.byId("tools").hidden, true);
+    assert.equal(page.byId("accountDetails").hidden, true, "no organization picker or roles");
+    assert.equal(page.byId("account").hidden, false);
+    assert.equal(page.byId("signout").hidden, false);
+    assert.deepEqual(page.requests.map(request => request.path).filter(path => path !== "/v1/auth/me"), [], "no lists are asked for");
+  }
+});
+
+test("OPS sees the staff card as a short note, and the page never asks for the staff list", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.ops);
+  assert.equal(page.byId("addStaffForm").hidden, true);
+  assert.equal(page.byId("staffOff").hidden, false);
+  assert.equal(page.byId("staffOff").textContent, "Only an admin can add or change NaviG8r staff. You hold OPS.");
+  assert.equal(page.requests.some(request => request.path === "/v1/ops/staff"), false);
+});
+
+test("signing in with a number that has no account in the chosen country says to check the country", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, undefined);
+  page.byId("country").value = "+1";
+  page.byId("phone").value = "8000000007";
+  await page.byId("start").onclick?.(submit);
+  await page.settle();
+  assert.equal(page.byId("signinResult").textContent, "No NaviG8r account uses this number in United States. Check the country you chose.");
+});

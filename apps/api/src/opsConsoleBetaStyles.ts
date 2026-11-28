@@ -96,5 +96,7 @@ dialog.photo{width:min(960px,calc(100vw - 32px))}
 #signin{max-width:400px;margin:48px auto;padding:var(--space-6);display:flex;flex-direction:column;gap:var(--space-3)}
 #pageMessage:empty,#byIdOff:empty{display:none}
 #pageMessage{margin:var(--space-4) var(--space-4) 0}
+#addStaffForm .field{max-width:400px}
+#addStaffForm>div:empty,#staffListBody article>div:empty{display:none}
 footer{padding:var(--space-4);border-top:1px solid var(--line);display:flex;gap:var(--space-4);flex-wrap:wrap}
 `;

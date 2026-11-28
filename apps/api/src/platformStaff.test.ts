@@ -144,13 +144,13 @@ test("one admin session gets at most 30 staff changes in ten minutes", async t =
   assert.equal(registeredWith(f, usStaff.phone), undefined);
 });
 
-test("/admin shows the staff section to an admin, who adds someone from it; other staff never see it", async t => {
+test("/admin/v2 shows the staff section to an admin, who adds someone from it; other staff never see it", async t => {
   const f = await httpFixture(t);
-  const opsPage = await openAs(f, f.tokens.ops, "/admin");
+  const opsPage = await openAs(f, f.tokens.ops, "/admin/v2");
   assert.equal(opsPage.byId("staffManagement").hidden, true);
   assert.equal(opsPage.requests.some(r => r.path === "/v1/ops/staff"), false, "the page does not even ask for the list");
 
-  const page = await openAs(f, f.tokens.admin, "/admin");
+  const page = await openAs(f, f.tokens.admin, "/admin/v2");
   assert.equal(page.byId("staffManagement").hidden, false);
   assert.ok(page.byId("staffList").textContent.includes("Synthetic OPS"));
   page.byId("staffReason").value = "NEW_STAFF";
@@ -168,11 +168,11 @@ test("/admin shows the staff section to an admin, who adds someone from it; othe
   assert.equal(page.byId("error").textContent, "Choose at least one role.");
 });
 
-test("the staff section is not on the shipment workspace page, and stays hidden in the admin page's markup", async t => {
+test("the staff section is not on the shipment workspace page, and stays hidden in the V2 pages' markup", async t => {
   const f = await httpFixture(t);
   const workflow = await (await fetch(f.base + "/workflow")).text();
   assert.equal(workflow.includes('id="staffManagement"') || workflow.includes("/v1/ops/staff"), false);
-  for (const path of ["/admin", "/admin/v2", "/ops", "/ops/v2"]) {
+  for (const path of ["/admin/v2", "/ops", "/ops/v2"]) {
     const markup = await (await fetch(f.base + path)).text();
     assert.ok(markup.includes('<section id="staffManagement" hidden>'), path);
     assert.equal(markup.includes('id="staffNewADMIN"'), false, `${path}: Admin is given from the list, not the add form`);

@@ -60,12 +60,13 @@ To switch person: click **Sign out**, or use a new private window.
 
 ## C. Admin (8000000007)
 
-13. In **Team access**, check that no role is ticked. Type `user-ops` and `platform`, then click **Save roles**.
-    **Right:** "Not saved yet. Tick at least one role."
+13. In **NaviG8r staff**, leave Add staff empty and click **Add staff**.
+    **Right:** a red line under each empty field, and the cursor in Name. Nothing is added.
 
-## D. Someone without an operator role (8000000004)
+## D. Someone who is not NaviG8r staff (8000000004)
 
-14. **Right:** "You're signed in, but you don't have an operator role for Synthetic Carrier B." No lists are shown.
+14. **Right:** only "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app." and Sign out.
+    No lists are shown.
 
 ## E. Today's pages are untouched
 

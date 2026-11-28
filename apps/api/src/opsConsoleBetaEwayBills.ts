@@ -5,9 +5,9 @@
  * Copy follows docs/design-eway-bill/contract.md. One request, GET /ops/eway-bills, feeds both cards.
  */
 
-// Placed after the Team access card: the first card takes the two columns beside it, the second its own row.
+// Placed after the full-width staff card, so each of the two cards takes a whole row.
 export const ewayBillMarkup = `
-    <section id="ewayBills" class="card span2" aria-labelledby="ewayBillsTitle">
+    <section id="ewayBills" class="card span3" aria-labelledby="ewayBillsTitle">
       <div class="head"><h2 id="ewayBillsTitle">E-way bills to check</h2><span id="ewayBillsCount" class="caption"></span><div class="grow"></div><span id="ewayBillsUpdated" class="caption"></span><button id="ewayBillsReload" class="btn btn-quiet btn-sm" type="button">Reload</button></div>
       <div id="ewayBillsBody"></div>
     </section>

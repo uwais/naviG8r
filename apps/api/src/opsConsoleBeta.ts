@@ -4,15 +4,16 @@ import { opsConsoleBetaStyles } from "./opsConsoleBetaStyles.ts";
 import { tripCancelMarkup, tripCancelScript } from "./opsConsoleBetaTripCancels.ts";
 import { podPhotoMarkup, podPhotoScript } from "./opsConsoleBetaPodPhotos.ts";
 import { postedLoadMarkup, postedLoadScript } from "./opsConsoleBetaPostedLoads.ts";
+import { staffMarkup, staffScript } from "./opsConsoleBetaStaff.ts";
 import { firebaseSignInMarkup, firebaseSignInPolicySources, firebaseSignInScript, phoneForSignInScript, staffCountryOptions, staffSignInNotSetUpMarkup, type SignInElementIds, type StaffSignIn } from "./staffSignIn.ts";
 
 /**
- * The redesigned operations page, served at /ops/beta beside the current /ops page until the team agrees
- * to switch. Like /ops it is a public shell: the API authorizes every request the page makes.
+ * The redesigned operations page, served at /ops/beta and at /admin, beside the older /ops page until the team
+ * agrees to switch. Like /ops it is a public shell: the API authorizes every request the page makes.
  * Built from the "NaviG8r ops console" design on the NaviG8r design system; token names match that system.
  *
  * Over 500 lines because markup and script are one screen: every element id the script reads is defined
- * here, or in opsConsoleBetaEwayBills.ts, opsConsoleBetaTripCancels.ts, opsConsoleBetaPodPhotos.ts or opsConsoleBetaPostedLoads.ts, which are pasted in with it, and splitting them would leave each half unreadable without the other. The stylesheet lives apart.
+ * here, or in opsConsoleBetaEwayBills.ts, opsConsoleBetaTripCancels.ts, opsConsoleBetaPodPhotos.ts, opsConsoleBetaPostedLoads.ts or opsConsoleBetaStaff.ts, which are pasted in with it, and splitting them would leave each half unreadable without the other. The stylesheet lives apart.
  */
 export function opsConsoleBetaHtml(signIn: StaffSignIn): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -57,12 +58,14 @@ const markup = (signInSection: string) => `
   <h1>Operations</h1>
   <div class="grow"></div>
   <div id="account" class="account" hidden>
-    <div class="stack">
-      <span class="caption">Signed in as <strong id="userName"></strong></span>
-      <span class="caption row center">Your roles <span id="roleChips" class="row center"></span></span>
+    <div id="accountDetails" class="account">
+      <div class="stack">
+        <span class="caption">Signed in as <strong id="userName"></strong></span>
+        <span class="caption row center">Your roles <span id="roleChips" class="row center"></span></span>
+      </div>
+      <div class="divider"></div>
+      <label class="stack"><span class="caption">Acting for</span><select id="organization" class="field"></select></label>
     </div>
-    <div class="divider"></div>
-    <label class="stack"><span class="caption">Acting for</span><select id="organization" class="field"></select></label>
     <button id="signout" class="btn btn-secondary btn-sm" type="button">Sign out</button>
   </div>
 </header>
@@ -80,7 +83,7 @@ const markup = (signInSection: string) => `
     <a class="jump" href="#tripCancels">Trip cancel requests <span class="count" id="countTripCancels">0</span></a>
     <a class="jump" href="#ewayBills" id="jumpEwayBills">E-way bills to check <span class="count" id="countEwayBills">0</span></a>
     <a class="jump" href="#ewayMissing" id="jumpEwayMissing">Missing e-way bills <span class="count" id="countEwayMissing">0</span></a>
-    <a class="jump" href="#team">Team access</a>
+    <a class="jump" href="#staff">NaviG8r staff</a>
     <a class="jump" href="#postedLoads">Load Board</a>
     <div class="grow"></div>
     <div id="legend" class="legend" role="group" aria-label="Status key"><span class="caption">Status key</span></div>
@@ -107,11 +110,7 @@ const markup = (signInSection: string) => `
     <section id="payments" class="card span3" aria-labelledby="paymentsTitle">
       <div class="head"><h2 id="paymentsTitle">Payments waiting for release</h2><span id="paymentsCount" class="caption"></span><div class="grow"></div><span id="paymentsUpdated" class="caption"></span><button id="paymentsReload" class="btn btn-quiet btn-sm" type="button">Reload</button></div>
       <div id="paymentsBody"></div>
-    </section>${tripCancelMarkup}
-    <section id="team" class="card" aria-labelledby="teamTitle">
-      <div class="head"><h2 id="teamTitle">Team access</h2><div class="grow"></div><span id="teamTag"></span></div>
-      <div id="teamBody" class="body"></div>
-    </section>${ewayBillMarkup}${postedLoadMarkup}
+    </section>${tripCancelMarkup}${staffMarkup}${ewayBillMarkup}${postedLoadMarkup}
   </main>
 </div>
 <dialog id="release" aria-labelledby="releaseTitle" aria-describedby="releaseText">
@@ -121,7 +120,7 @@ const markup = (signInSection: string) => `
   <div id="releaseResult"></div>
   <div class="pair"><button id="releaseCancel" class="btn btn-secondary" type="button">Cancel</button><button id="releaseConfirm" class="btn btn-primary" type="button"></button></div>
 </dialog>${podPhotoMarkup}
-<footer class="caption"><span>NaviG8r operations</span><span>All times IST, 24-hour</span><span>This is the beta page. Today's pages are still at <a href="/ops">/ops</a> and <a href="/ops/v1">/ops/v1</a>.</span></footer>
+<footer class="caption"><span>NaviG8r operations</span><span>All times IST, 24-hour</span><span>The older pages are still at <a href="/ops">/ops</a>, <a href="/ops/v1">/ops/v1</a> and <a href="/admin/v1">/admin/v1</a> for now.</span></footer>
 `;
 
 // Browser code. Every name or ID from the server goes in through textContent, never as HTML.
@@ -597,55 +596,6 @@ byId('releaseConfirm').onclick = async () => {
   if (dialogWasOpen) { outcome.tabIndex = -1; outcome.focus(); }
 };
 
-function renderTeam() {
-  const admin = can('user.role_manage');
-  byId('teamTag').replaceChildren(admin ? '' : element('span', { class: 'tag tag-info', text: 'Read only' }));
-  const yours = element('div', { class: 'stack' }, element('span', { class: 'field-label', text: 'Your roles' }), element('div', { class: 'row center' }, principal.roles.map(roleChip)));
-  const explain = element('p', { class: 'caption', text: 'OPS approves carriers. FINANCE releases payments. ADMIN manages roles.' });
-  if (!admin) byId('teamBody').replaceChildren(note('Only someone with the ADMIN role can give or remove roles. You hold ' + inWords(principal.roles) + '.'), yours, explain);
-  else byId('teamBody').replaceChildren(yours, explain, roleForm());
-}
-
-function roleForm() {
-  const user = element('input', { class: 'field mono', autocomplete: 'off', spellcheck: 'false' });
-  const organization = element('input', { class: 'field mono', autocomplete: 'off', spellcheck: 'false' });
-  const boxes = ['OPS', 'FINANCE', 'ADMIN', 'SHIPPER', 'CARRIER'].map(role => element('input', { type: 'checkbox', value: role }));
-  const button = element('button', { class: 'btn btn-primary', type: 'submit', text: 'Save roles' });
-  const result = element('div');
-  const form = element('form', { class: 'stack', novalidate: true, 'aria-labelledby': 'roleFormTitle' },
-    element('p', { id: 'roleFormTitle', class: 'field-label', text: "Change someone's roles" }),
-    element('label', { class: 'stack' }, element('span', { class: 'field-label', text: 'User ID' }), user),
-    element('label', { class: 'stack' }, element('span', { class: 'field-label', text: 'Organization ID' }), organization),
-    element('fieldset', {}, element('legend', { class: 'field-label', text: 'Roles' }), element('div', {}, boxes.map(box => element('label', { class: 'choice' }, box, box.value))),
-      element('span', { class: 'caption', text: "Saving replaces all of this person's roles in that organization. Nothing is ticked for you." })),
-    element('div', {}, button), result);
-  form.onsubmit = async event => {
-    event.preventDefault();
-    result.replaceChildren();
-    const roles = boxes.filter(box => box.checked).map(box => box.value);
-    const problem = !user.value.trim() ? ['Type the user ID.', user] : !organization.value.trim() ? ['Type the organization ID.', organization] : !roles.length ? ['Tick at least one role.', boxes[0]] : null;
-    if (problem) { result.append(message('err', 'Not saved yet. ' + problem[0])); problem[1].focus(); return; }
-    busy(button, 'Saving…');
-    button.disabled = true;
-    let out;
-    try {
-      out = await request('/v1/roles', 'POST', { userId: user.value.trim(), orgId: organization.value.trim(), roles });
-    } catch (error) {
-      result.append(message('err', "Couldn't save the roles: " + error.message + '. ' + nothingChanged(error)));
-      return;
-    } finally {
-      idle(button);
-      button.disabled = false;
-    }
-    const saved = 'Saved by you at ' + timeIST(Date.now()) + '. ' + out.userId + ' now holds only ' + inWords(out.roles) + ' in ' + out.orgId + '.';
-    if (out.userId !== me.user.id) return result.append(message('ok', saved));
-    // Your own roles changed, so the page has to reload what you can see.
-    try { await loadWorkspace(); byId('pageMessage').replaceChildren(message('ok', saved)); }
-    catch (error) { byId('pageMessage').replaceChildren(message('err', saved + " Couldn't refresh the page: " + error.message + '. Reload it to see your new roles.')); }
-  };
-  return form;
-}
-
 function showNotice(text, help) {
   byId('noticeText').textContent = text;
   byId('noticeHelp').textContent = help;
@@ -669,23 +619,30 @@ async function loadSession() {
   try { await loadWorkspace(); }
   catch (error) { byId('pageMessage').replaceChildren(message('err', "Couldn't load the workspace: " + error.message + '.')); }
 }
+// Shippers and carriers land here too, so anyone who is not staff gets only this line and Sign out.
+function showNotStaff() {
+  byId('accountDetails').hidden = true;
+  showNotice('This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.', '');
+}
 async function loadWorkspace() {
   byId('workspace').hidden = false;
   byId('roleChips').replaceChildren();
-  if (!me.organizations.length) return showNotice("Your account isn't a member of any organization.", 'If you work in NaviG8r operations, ask a teammate with ADMIN to add you.');
+  const staffOrganization = me.organizations.find(organization => organization.kind === 'PLATFORM');
+  if (!staffOrganization) return showNotStaff();
+  byId('accountDetails').hidden = false;
   if (!org) return showNotice("Choose the organization you're acting for.", 'Use the Acting for list at the top right.');
   me = await request('/v1/auth/me');
   principal = me.principal;
   byId('roleChips').replaceChildren(...(principal ? principal.roles : []).map(roleChip));
   const operator = !!principal && principal.internal && principal.roles.some(role => ['OPS', 'FINANCE', 'ADMIN'].includes(role));
+  if (!operator && org === staffOrganization.id) return showNotStaff();
   if (!operator) {
     const name = (me.organizations.find(organization => organization.id === org) || {}).displayName || org;
     return showNotice("You're signed in, but you don't have an operator role for " + name + '.', "This page is for the NaviG8r operations team. If you work there, ask a teammate with ADMIN to add OPS or FINANCE, or change the organization you're acting for.");
   }
   byId('notice').hidden = true;
   byId('tools').hidden = byId('sections').hidden = false;
-  renderTeam();
-  await Promise.all([loadCarriers(), loadPayments(), loadTripCancels(), loadEwayBills(), loadPostedLoads()]);
+  await Promise.all([loadCarriers(), loadPayments(), loadTripCancels(), loadStaff(), loadEwayBills(), loadPostedLoads()]);
 }
 
 // A second click while a sign-in is still running would try the same code again and fail confusingly.
@@ -728,6 +685,7 @@ ${ewayBillScript}
 ${tripCancelScript}
 ${podPhotoScript}
 ${postedLoadScript}
+${staffScript}
 byId('legend').append(...[['Done', 'good'], ['Someone must act', 'attention'], ['Blocked or failed', 'problem'], ['In progress', 'info']].map(statusTag));
 if (!token) byId('signin').hidden = false;
 else {
@@ -742,6 +700,11 @@ else {
 
 // Only outside production: the server refuses these routes there.
 const serverCodeSignInScript = `
+// Names only the country chosen, never one where the number does have an account: anyone can reach this page.
+function signInProblem(error, countryCode, failure) {
+  if (error.code === 'user_not_found') return 'No NaviG8r account uses this number in ' + staffCountryNames[countryCode] + '. Check the country you chose.';
+  return failure + ': ' + error.message + '.';
+}
 // A new phone number starts over: the old code, wait and any reply still on its way belong to the old number.
 byId('phone').oninput = () => {
   challenge = '';
@@ -766,14 +729,18 @@ byId('start').onclick = async () => {
     waitToResend(out.retryAfterMs || 0);
   } catch (error) {
     if (byId('phone').value !== phone || byId('country').value !== countryCode) return;
-    byId('signinResult').replaceChildren(message('err', "Couldn't send the code: " + error.message + '.'));
+    byId('signinResult').replaceChildren(message('err', signInProblem(error, countryCode, "Couldn't send the code")));
     waitToResend(error.retryAfterMs || 0);
   }
 };
-byId('verify').onclick = () => whileWaiting(byId('verify'), 'Signing in…', () => run(async () => {
-  const out = await request('/v1/auth/otp/verify', 'POST', { phone: byId('phone').value, countryCode: byId('country').value, challengeId: challenge, code: byId('code').value });
-  await signedIn(out.accessToken);
-}, "Couldn't sign in", byId('signinResult')));
+byId('verify').onclick = () => whileWaiting(byId('verify'), 'Signing in…', async () => {
+  const countryCode = byId('country').value;
+  byId('signinResult').replaceChildren();
+  try {
+    const out = await request('/v1/auth/otp/verify', 'POST', { phone: byId('phone').value, countryCode, challengeId: challenge, code: byId('code').value });
+    await signedIn(out.accessToken);
+  } catch (error) { byId('signinResult').replaceChildren(message('err', signInProblem(error, countryCode, "Couldn't sign in"))); }
+});
 `;
 
 function pageScript(signIn: StaffSignIn): string {

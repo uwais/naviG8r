@@ -88,7 +88,8 @@ for (const width of [1440, 390, 320]) {
       ).toBe(true);
     }
 
-    for (const path of ["/admin", "/ops", "/admin/v2", "/ops/v2"]) {
+    // /admin serves the redesigned page now, which has its own sign-in; the V2 header lives at /admin/v2.
+    for (const path of ["/ops", "/admin/v2", "/ops/v2"]) {
       await page.goto(path);
       await expect(page.locator("#login")).toBeVisible();
       await checkHeader(path.startsWith("/ops") ? "ops" : "admin");

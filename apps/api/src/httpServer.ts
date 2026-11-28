@@ -1429,7 +1429,6 @@ export async function createApp(options: {
         return json(res, 200, { users });
       }
 
-      if (method === "GET" && url.pathname === "/admin") return html(res, 200, opsPortalHtml({ signIn: staffSignIn }));
       if (method === "GET" && url.pathname === "/workflow") return html(res, 200, opsPortalHtml({ workflowOnly: true, signIn: staffSignIn }));
 
       if (method === "POST" && url.pathname === "/carriers") {
@@ -1698,7 +1697,8 @@ export async function createApp(options: {
         return json(res, 200, out);
       }
 
-      if (method === "GET" && url.pathname === "/ops/beta") {
+      // /admin is the staff home: the redesigned page, with its staff card. The older pages stay at their /v1 and /v2 paths.
+      if (method === "GET" && (url.pathname === "/ops/beta" || url.pathname === "/admin")) {
         // This page can release payments and change roles: no other site may frame it, and only its own code runs.
         res.setHeader("content-security-policy", opsConsoleBetaContentSecurityPolicy(staffSignIn));
         res.setHeader("x-frame-options", "DENY");
