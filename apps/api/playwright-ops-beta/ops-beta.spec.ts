@@ -3,14 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 // Accounts and data come from scripts/rbac-manual.mjs. It runs with OTP_DEBUG on, so Send code fills in the code.
 const phones = { ops: "8000000005", finance: "8000000006", admin: "8000000007", carrierOwner: "8000000004" };
 
-async function signIn(page: Page, phone: string): Promise<void> {
+async function signIn(page: Page, phone: string, landed = "Signed in as"): Promise<void> {
   await page.goto("/ops/beta");
-  await page.getByLabel("Phone").fill(phone);
+  await page.locator("#signin").getByLabel("Phone").fill(phone);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByLabel("Verification code")).toHaveValue(/^\d{6}$/);
   await expect(page.locator("#start")).toBeDisabled();
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("Signed in as")).toBeVisible();
+  await expect(page.getByText(landed)).toBeVisible();
 }
 
 test("a signed-out visitor sees only sign-in, and today's page still loads", async ({ page }) => {
@@ -19,7 +19,7 @@ test("a signed-out visitor sees only sign-in, and today's page still loads", asy
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.locator("#workspace")).toBeHidden();
 
-  await page.getByLabel("Phone").fill("8000009999");
+  await page.locator("#signin").getByLabel("Phone").fill("8000009999");
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.locator("#signinResult")).toHaveText("Couldn't send the code: no account uses that phone number.");
   await expect(page.getByRole("button", { name: "Send code" })).toBeEnabled();
@@ -28,9 +28,9 @@ test("a signed-out visitor sees only sign-in, and today's page still loads", asy
   let answerStart = (): void => {};
   const startHeld = new Promise<void>(resolve => { answerStart = resolve; });
   await page.route("**/v1/auth/otp/start", async route => { await startHeld; await route.continue(); });
-  await page.getByLabel("Phone").fill(phones.admin);
+  await page.locator("#signin").getByLabel("Phone").fill(phones.admin);
   await page.getByRole("button", { name: "Send code" }).click();
-  await page.getByLabel("Phone").fill(phones.finance);
+  await page.locator("#signin").getByLabel("Phone").fill(phones.finance);
   const staleReply = page.waitForResponse(response => response.url().includes("/v1/auth/otp/start"));
   answerStart();
   await staleReply;
@@ -170,20 +170,24 @@ test("FINANCE: carrier review is off; release shows the ledger credit, Cancel an
   await expect(ready.locator(".tag")).toHaveText("Payment released");
 });
 
-test("ADMIN gets the role form with nothing ticked and must pick a role", async ({ page }) => {
+test("ADMIN: Add staff with nothing filled in says what is missing under each field and focuses the first", async ({ page }) => {
   await signIn(page, phones.admin);
-  const team = page.locator("#team");
-  for (const role of ["OPS", "FINANCE", "ADMIN", "SHIPPER", "CARRIER"]) await expect(team.getByRole("checkbox", { name: role })).not.toBeChecked();
-  await team.getByLabel("User ID").fill("user-ops");
-  await team.getByLabel("Organization ID").fill("platform");
-  await team.getByRole("button", { name: "Save roles" }).click();
-  await expect(team.getByRole("alert")).toHaveText("Not saved yet. Tick at least one role.");
+  const form = page.locator("#addStaffForm");
+  for (const role of ["Operations", "Finance"]) await expect(form.getByRole("checkbox", { name: role })).not.toBeChecked();
+  await expect(form.getByLabel("Reason")).toHaveValue("");
+  await form.getByRole("button", { name: "Add staff" }).click();
+  await expect(page.locator("#addStaffNameError")).toHaveText("Enter the person's name.");
+  await expect(page.locator("#addStaffPhoneError")).toHaveText("Enter their phone number.");
+  await expect(page.locator("#addStaffRolesError")).toHaveText("Tick at least one role.");
+  await expect(page.locator("#addStaffReasonError")).toHaveText("Choose a reason.");
+  await expect(page.locator("#addStaffName")).toBeFocused();
 });
 
-test("someone without an operator role is told who to ask", async ({ page }) => {
-  await signIn(page, phones.carrierOwner);
-  await expect(page.getByText("You're signed in, but you don't have an operator role for Synthetic Carrier B.")).toBeVisible();
+test("someone who is not NaviG8r staff sees only the staff-only line and Sign out", async ({ page }) => {
+  await signIn(page, phones.carrierOwner, "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.");
   await expect(page.locator("#sections")).toBeHidden();
+  await expect(page.locator("#accountDetails")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 });
 
 // Not run when written: these need the e-way bill rows that scripts/rbac-manual.mjs seeds (at least one bill to check).

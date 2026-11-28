@@ -168,6 +168,40 @@ test("/admin/v2 shows the staff section to an admin, who adds someone from it; o
   assert.equal(page.byId("error").textContent, "Choose at least one role.");
 });
 
+test("the V2 pages' Membership roles form sends the staff reason, so a platform role change still saves", async t => {
+  for (const path of ["/admin/v2", "/ops/v2", "/ops"]) {
+    const f = await httpFixture(t);
+    const key = `${f.finance.user.id}:${f.finance.orgId}`;
+    const page = await openAs(f, f.tokens.admin, path);
+    assert.equal(page.byId("roleManagement").hidden, false, path);
+    page.byId("memberUser").value = f.finance.user.id;
+    page.byId("memberOrg").value = f.finance.orgId;
+    page.byId("memberRoles").value = "FINANCE, OPS";
+
+    await page.click(page.byId("saveRoles"));
+    assert.equal(page.byId("error").textContent, "Enter a reason code: 3 to 64 capitals, numbers or underscores, starting with a letter, for example NEW_STAFF.", path);
+    assert.deepEqual(f.store.membershipRoles.get(key), ["FINANCE"], `${path}: nothing changed without a reason`);
+
+    page.byId("staffReason").value = "ROLE_CHANGE";
+    await page.click(page.byId("saveRoles"));
+    assert.equal(page.byId("error").textContent, "", path);
+    assert.deepEqual(f.store.membershipRoles.get(key), ["FINANCE", "OPS"], path);
+    const audit = [...f.store.auditEvents.values()].find(e => e.action === "ROLE_ASSIGNED" && e.resourceId === key);
+    assert.equal(audit?.reasonCode, "ROLE_CHANGE", path);
+  }
+});
+
+test("the V2 pages' Membership roles form still saves a shipper organization's roles with the reason left empty", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin, "/admin/v2");
+  page.byId("memberUser").value = f.shipperA.user.id;
+  page.byId("memberOrg").value = f.shipperA.org.id;
+  page.byId("memberRoles").value = "SHIPPER";
+  await page.click(page.byId("saveRoles"));
+  assert.equal(page.byId("error").textContent, "");
+  assert.deepEqual(f.store.membershipRoles.get(`${f.shipperA.user.id}:${f.shipperA.org.id}`), ["SHIPPER"]);
+});
+
 test("the staff section is not on the shipment workspace page, and stays hidden in the V2 pages' markup", async t => {
   const f = await httpFixture(t);
   const workflow = await (await fetch(f.base + "/workflow")).text();

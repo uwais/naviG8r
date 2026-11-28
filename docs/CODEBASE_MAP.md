@@ -77,7 +77,8 @@ older pages stay at `/admin/v1`, `/ops/v1`, `/admin/v2`, `/ops/v2` and `/ops` un
 Someone with no platform organization (a shipper, a carrier) sees only the staff-only line and Sign out
 (`showNotStaff` in `opsConsoleBeta.ts`). The older role routes (`/v1/roles` on the platform organization,
 `/v1/ops/dashboard-access`, `/v1/ops-admins`) need a reason and count toward the same limit
-(`platformRoleChangeAllowed` in `httpServer.ts`).
+(`platformRoleChangeAllowed` in `httpServer.ts`). The V2 page's Membership roles form (`opsPortal.ts`) sends the
+reason typed in its staff section, so its Save handler lives in that page's staff script.
 
 ## Entry points
 

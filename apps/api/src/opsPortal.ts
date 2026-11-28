@@ -38,6 +38,8 @@ async function loadStaff(){
 $('addStaff').onclick=staffAction(async()=>{const out=await request('/v1/ops/staff','POST',{fullName:$('staffName').value.trim(),phone:$('staffPhone').value,countryCode:$('staffCountry').value,roles:newStaffRoles()},staffHeaders());
  $('staffName').value='';$('staffPhone').value='';newStaffRoleBoxes().forEach(b=>b.checked=false);
  $('staffNotice').textContent=out.staffMember.fullName+' is now staff. They can sign in on this page with their phone.'; await loadStaff();});
+// Here, not with the other handlers, because a platform role change needs the staff reason above it.
+$('saveRoles').onclick=perform(async()=>{try{await request('/v1/roles','POST',{userId:$('memberUser').value,orgId:$('memberOrg').value,roles:$('memberRoles').value.split(',').map(s=>s.trim()).filter(Boolean)},staffHeaders());}catch(e){throw Error(e.message==='reason_required'?staffErrors.reason_required:e.message);}await loadWorkspace();});
 `;
 
 // Only outside production: the server refuses these routes there.
@@ -167,7 +169,6 @@ async function recordReview(orgId,status){
   await loadKycQueue();
  }finally{buttons.forEach(b=>b.disabled=false);}
 }
-$('saveRoles').onclick=perform(async()=>{await request('/v1/roles','POST',{userId:$('memberUser').value,orgId:$('memberOrg').value,roles:$('memberRoles').value.split(',').map(s=>s.trim()).filter(Boolean)});await loadWorkspace();});
 ${workflowOnly ? "" : staffScript}$('verifyKyc').onclick=perform(()=>recordReview($('carrierOrg').value.trim(),$('kycStatus').value));
 if(token) perform(loadOrganizations)();
 </script></body></html>`;

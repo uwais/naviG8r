@@ -22,7 +22,7 @@ Open:
 
 - [Health check](http://127.0.0.1:3139/health): expect `ok: true`, `persistence: "file"`, `paymentProvider: "mock"`.
 - [RBAC test portal](http://127.0.0.1:3139/ops).
-- [Admin alias](http://127.0.0.1:3139/admin): the same portal, not a separate application.
+- [Admin page](http://127.0.0.1:3139/admin): the redesigned operations page, the same as `/ops/beta`. The portal this walkthrough uses is also at `/admin/v2`.
 - [Shipment workflow](http://127.0.0.1:3139/workflow): shipper/carrier shipment and POD workflow without admin role/compliance sections.
 
 ## 2. Sign in with synthetic accounts
@@ -200,7 +200,7 @@ Click **Record review**. Sign back in as Carrier B and repeat the acceptance req
 
 ## 7. Verify role revocation
 
-Sign in as **Admin**. In **Membership roles**, enter:
+Sign in as **Admin**. Type `ROLE_CHANGE` in the staff section's **Reason code** (a role change on `platform` needs one). In **Membership roles**, enter:
 
 - User ID: `user-finance`
 - Organization ID: `platform`
