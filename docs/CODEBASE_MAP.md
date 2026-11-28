@@ -36,6 +36,7 @@ page's other cards. Read only; it reads `GET /ops/posted-loads`.
 | `posted_load_words.dart` | The plain words both sides use for a posted load: route, size, pickup days, state label, and India calendar days |
 | `post_a_load.dart` | Shipper: the Post a load form, opened from a route search that found nothing (`LoadToPost` carries the search in memory) |
 | `my_loads.dart` | Shipper: My loads, each load with the trips carriers added; Book opens today's `/customer/book` for that trip |
+| `my_loads_row.dart` | Shipper: the My loads row on Home (under Book a trip for new goods) and first in each Book a trip view, for logins with `load.create` |
 | `load_board_screen.dart` | Carrier office: the board, opened from the office's Load Board tab. `seesLoadBoard()` is the office check (`trip.assign`) |
 | `trip_for_load.dart` | Carrier office: what today's Add a trip form gets for a load (`LoadForTrip`), the line above the form, and the server's refusals in words |
 | `load_alerts_switch.dart` | Carrier office: the Load alerts on or off switch, shown at the top of the Load Board and on Profile. Both read and save the one `/v1/me/settings` value |

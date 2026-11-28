@@ -354,6 +354,71 @@ void main() {
     });
   });
 
+  group('Reaching My loads', () {
+    void withoutPosting() => AuthorizationSession.principal!['permissions'] = [
+          for (final permission
+              in AuthorizationSession.principal!['permissions'] as List)
+            if (permission != 'load.create') permission
+        ];
+
+    testWidgets(
+        'Home has a My loads row of its own, beside Book a trip, not among the shipment counts',
+        (tester) async {
+      final server = await showShipperApp(tester, '/customer');
+      server.answer('/shipments', {'shipments': []});
+      server.answer('/v1/posted-loads', {'loads': <Object>[]});
+      await tester.pumpAndSettle();
+      final row = find.text('My loads');
+      expect(row, findsOneWidget);
+      expect(find.text('Loads you posted for carriers'), findsOneWidget);
+      expect(
+          tester.getTopLeft(row).dy >
+              tester.getTopLeft(find.text('Book a trip for new goods')).dy,
+          isTrue,
+          reason: 'the row sits under Book a trip for new goods');
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('No loads posted yet.'), findsOneWidget,
+          reason: 'the row opens My loads');
+    });
+
+    testWidgets('Book a trip has a My loads row at the top that opens My loads',
+        (tester) async {
+      final server = await showShipperApp(tester, '/customer/trips');
+      server.answer('/v1/posted-loads', {'loads': <Object>[]});
+      await tester.pumpAndSettle();
+      final row = find.text('My loads');
+      expect(row, findsOneWidget);
+      double topOf(Finder finder) => tester.getTopLeft(finder).dy;
+      expect(
+          topOf(row) <
+              topOf(find.textContaining('All trips, soonest to leave first')),
+          isTrue,
+          reason: 'first in All trips');
+      await tester.tap(find.text('Search by route'));
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget);
+      expect(topOf(row) < topOf(placeBox('Pickup')), isTrue,
+          reason: 'first in Search by route, above the place boxes');
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('No loads posted yet.'), findsOneWidget);
+    });
+
+    testWidgets('a login that may not post loads sees no My loads row on Home or Book a trip',
+        (tester) async {
+      final server = await showShipperApp(tester, '/customer');
+      withoutPosting();
+      server.answer('/shipments', {'shipments': []});
+      await tester.pumpAndSettle();
+      expect(find.text('My loads'), findsNothing, reason: 'Home');
+      await tester.tap(find.text('Book a trip for new goods'));
+      await tester.pumpAndSettle();
+      expect(find.text('All trips'), findsOneWidget);
+      expect(find.text('My loads'), findsNothing, reason: 'Book a trip');
+    });
+  });
+
   test('the town box is filled from the pin, never from a one-part typed address', () {
     const point = LatLng(18.63, 73.85);
     expect(
