@@ -1,14 +1,11 @@
 /**
- * Reads a shipper's "Post a load" form into the fields of a posted load, refusing anything outside the rules agreed on
- * 4 Nov 2026: earliest pickup from today to 7 days ahead, a window of at most 3 days. Each refusal is a plain error
- * code, as the route form's are. Fields it does not read, such as the note an older app sends, are ignored, as the
- * route form ignores them.
+ * Reads a shipper's "Post a load" form into the fields of a posted load. The earliest pickup is today or later and the
+ * latest is on or after it; neither has an upper limit (owner, Nov 2026). Size is optional, but a size that is sent must
+ * be whole. Each refusal is a plain error code, as the route form's are. Fields it does not read, such as the note an
+ * older app sends, are ignored, as the route form ignores them.
  */
 import { MAX_WEIGHT_KG } from "../../services.ts";
 import {
-  MAX_DAYS_TO_EARLIEST_PICKUP,
-  MAX_PICKUP_WINDOW_DAYS,
-  daysBetween,
   indiaToday,
   type PostedLoad,
   type PostedLoadPackages,
@@ -70,8 +67,7 @@ export function readPostedLoadInput(body: any, nowUtcMs: number): PostedLoadFiel
   const latestPickupDate = calendarDay(body?.latestPickupDate, "latestPickupDate");
   const today = indiaToday(nowUtcMs);
   if (earliestPickupDate < today) throw new Error("earliest_pickup_in_the_past");
-  if (daysBetween(today, earliestPickupDate) > MAX_DAYS_TO_EARLIEST_PICKUP) throw new Error("earliest_pickup_too_far_ahead");
   if (latestPickupDate < earliestPickupDate) throw new Error("latest_pickup_before_earliest");
-  if (daysBetween(earliestPickupDate, latestPickupDate) > MAX_PICKUP_WINDOW_DAYS) throw new Error("pickup_window_too_long");
-  return { from, to, weightKg, packages: packages(body?.packages), earliestPickupDate, latestPickupDate };
+  const sizeGiven = body?.packages != null;
+  return { from, to, weightKg, ...(sizeGiven ? { packages: packages(body.packages) } : {}), earliestPickupDate, latestPickupDate };
 }
