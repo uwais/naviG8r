@@ -132,7 +132,7 @@ class NvField extends StatelessWidget {
                 ? NvText.caption
                     .copyWith(color: NvColors.good, fontWeight: FontWeight.w600)
                 : null,
-            error: errorText == null ? null : _ErrorLine(errorText!),
+            error: errorText == null ? null : NvErrorLine(errorText!),
             suffixIcon: _fieldEnd(),
           ),
         ),
@@ -159,8 +159,9 @@ class NvField extends StatelessWidget {
   }
 }
 
-class _ErrorLine extends StatelessWidget {
-  const _ErrorLine(this.text);
+/// An error under an input: what is wrong and how to fix it, with the problem icon.
+class NvErrorLine extends StatelessWidget {
+  const NvErrorLine(this.text, {super.key});
 
   final String text;
 

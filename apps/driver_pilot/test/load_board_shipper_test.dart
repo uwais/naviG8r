@@ -1,9 +1,12 @@
 // Load Board phase 1, the shipper side (4 Nov 2026): Post a load from a search that found nothing, and My loads
 // with the trips carriers added. Names and places are synthetic. No amount may show before today's booking.
 import 'package:driver_pilot/authorization_session.dart';
-import 'package:driver_pilot/load_board/post_a_load.dart' show townToPost;
+import 'package:driver_pilot/load_board/post_a_load.dart'
+    show LoadToPost, townToPost;
 import 'package:driver_pilot/load_board/posted_load_words.dart';
+import 'package:driver_pilot/ui/format.dart';
 import 'package:driver_pilot/ui/nv_field.dart';
+import 'package:driver_pilot/ui/nv_message.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -24,6 +27,20 @@ Future<FakeServer> searchWithNothingFound(WidgetTester tester) async {
   return server;
 }
 
+/// Opens Post a load straight away, as the search hands it over, on a phone [height] tall.
+Future<FakeServer> openPostALoad(WidgetTester tester,
+    {required double height}) async {
+  const point = LatLng(12.8, 77.7);
+  final server = await showShipperApp(tester, '/customer/post-load',
+      height: height,
+      initialExtra: const LoadToPost(
+          pickup: (words: 'Bommasandra, Bengaluru', point: point, pinAddress: null),
+          drop: (words: 'Guindy, Chennai', point: point, pinAddress: null),
+          weightKg: 500));
+  await tester.pumpAndSettle();
+  return server;
+}
+
 /// The bodies of the POSTs to [path]; My loads also reads that path once posting opens it.
 List<Map> postsTo(FakeServer server, String path) => [
       for (final request in server.requests)
@@ -40,6 +57,21 @@ Future<void> tapButton(WidgetTester tester, String label) async {
 }
 
 final today = calendarDayText(todayInIndia());
+
+/// The error line [message] under the NvField labelled [label].
+Finder errorAt(String label, String message) => find.descendant(
+    of: find.widgetWithText(NvField, label), matching: find.text(message));
+
+/// Types [day] into the open date picker, as a shipper does after Switch to input, and taps OK.
+Future<void> typeInPicker(WidgetTester tester, DateTime day) async {
+  await tester.tap(find.byTooltip('Switch to input'));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+      find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+      '${day.month.toString().padLeft(2, '0')}/${day.day.toString().padLeft(2, '0')}/${day.year}');
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
 
 /// A posted load as GET /v1/posted-loads sends it to its own company.
 Map<String, dynamic> myLoad(
@@ -167,27 +199,209 @@ void main() {
       expect(sent.containsKey('note'), isFalse);
     });
 
-    testWidgets('without a size it says what is missing and sends nothing',
+    testWidgets(
+        'size is optional: the label says so, no label has an asterisk, and a load posts without one',
         (tester) async {
       final server = await searchWithNothingFound(tester);
       await tapButton(tester, 'Post a load');
+      server.answer('/v1/posted-loads', {'loads': <Object>[]});
+      expect(find.text('Size (optional)'), findsOneWidget);
+      for (final label in ['Pickup town', 'Drop town', 'Weight']) {
+        expect(find.widgetWithText(NvField, label), findsOneWidget,
+            reason: '$label is required, so its label is plain');
+      }
+      expect(wordsOnScreen(tester), isNot(contains('*')));
       await tester.tap(find.text('Post load'));
       await tester.pumpAndSettle();
-      expect(
-          find.text(
-              'Choose how to give the size: number and size, or total volume.'),
-          findsOneWidget);
-      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+      final sent = postsTo(server, '/v1/posted-loads').single;
+      expect(sent.containsKey('packages'), isFalse,
+          reason: 'no size key when none was given');
+      expect(find.text('No loads posted yet.'), findsOneWidget,
+          reason: 'posted, and My loads opened');
+    });
 
+    testWidgets('a chosen size kind can be cleared, and then no size is sent',
+        (tester) async {
+      final server = await searchWithNothingFound(tester);
+      await tapButton(tester, 'Post a load');
       await tapButton(tester, 'Number and size');
       await tester.enterText(field('Number of packages'), '12');
+      await tapButton(tester, 'Clear size');
+      expect(find.widgetWithText(NvField, 'Number of packages'), findsNothing);
+      expect(find.text('Clear size'), findsNothing,
+          reason: 'nothing left to clear');
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      expect(postsTo(server, '/v1/posted-loads').single.containsKey('packages'),
+          isFalse);
+    });
+
+    testWidgets(
+        'a half-filled size shows each error at its own field and sends nothing',
+        (tester) async {
+      final server = await searchWithNothingFound(tester);
+      await tapButton(tester, 'Post a load');
+      await tapButton(tester, 'Number and size');
+      await tester.enterText(field('Number of packages'), '12');
+      await tester.enterText(field('Width'), '0');
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      expect(errorAt('Length', 'Enter the length.'), findsOneWidget);
+      expect(errorAt('Width', 'Check the width.'), findsOneWidget);
+      expect(errorAt('Height', 'Enter the height.'), findsOneWidget);
+      expect(find.text('Choose inches or cm.'), findsOneWidget);
+      expect(errorAt('Number of packages', 'Enter how many packages.'),
+          findsNothing,
+          reason: 'a field that is right shows no error');
+      expect(find.byType(NvMessage), findsNothing,
+          reason: 'no message box: each error is at its field');
+      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+
+      await tester.enterText(field('Length'), '40');
+      await tester.pump();
+      expect(errorAt('Length', 'Enter the length.'), findsNothing,
+          reason: 'fixing a field clears its error');
+
+      await tapButton(tester, 'Total volume');
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      expect(errorAt('Total volume', 'Enter the total volume.'), findsOneWidget);
+      expect(find.text('Choose cubic feet or cubic metres.'), findsOneWidget);
+      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+    });
+
+    testWidgets(
+        'every missing required field shows its error, and the form scrolls to the first one, not to the top',
+        (tester) async {
+      final server = await openPostALoad(tester, height: 800);
+      await tester.enterText(field('Pickup town'), '');
+      await tester.enterText(field('Weight'), '');
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      expect(errorAt('Pickup town', 'Enter the pickup town.'), findsOneWidget);
+      expect(errorAt('Weight', 'Enter a weight greater than 0 kg.'),
+          findsOneWidget,
+          reason: 'all problems at once, not one per tap');
+      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+
+      // Only a lower field is wrong: the form brings it into view and stays off the top.
+      await tester.enterText(field('Pickup town'), 'Bengaluru');
+      await tester.enterText(field('Weight'), '500');
+      await tapButton(tester, 'Total volume');
+      await tester.enterText(field('Total volume'), '3');
+      await tester.drag(find.text('Drop town'), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final form = tester.state<ScrollableState>(find
+          .ancestor(of: find.text('Drop town'), matching: find.byType(Scrollable))
+          .first);
+      expect(form.position.pixels, greaterThan(0), reason: 'scrolled down first');
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      final unitError = find.text('Choose cubic feet or cubic metres.');
+      expect(unitError, findsOneWidget);
+      final shown = tester.getRect(unitError);
+      expect(shown.top >= 0 && shown.bottom <= 800, isTrue,
+          reason: 'the first bad field is in view: $shown');
+      expect(form.position.pixels, greaterThan(0),
+          reason: 'the form did not jump to the top');
+      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+    });
+
+    testWidgets('a first bad field above the screen is scrolled back into view',
+        (tester) async {
+      final server = await openPostALoad(tester, height: 640);
+      await tester.enterText(field('Drop town'), '');
+      // A longer form: package sizes, all filled in, so only the drop town is wrong.
+      await tapButton(tester, 'Number and size');
+      for (final (label, value) in [
+        ('Number of packages', '4'),
+        ('Length', '40'),
+        ('Width', '30'),
+        ('Height', '20')
+      ]) {
+        await tester.ensureVisible(field(label));
+        await tester.enterText(field(label), value);
+      }
+      await tapButton(tester, 'cm');
+      await tester.drag(find.text('Width'), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Drop town')).bottom, lessThan(0),
+          reason: 'the drop town is scrolled off the screen first');
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      final error = errorAt('Drop town', 'Enter the drop town.');
+      expect(error, findsOneWidget);
+      final shown = tester.getRect(error);
+      expect(shown.top >= 0 && shown.bottom <= 640, isTrue,
+          reason: 'the drop town error is in view: $shown');
+      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+    });
+
+    testWidgets('a field the server refuses shows its error at that field',
+        (tester) async {
+      final server = await searchWithNothingFound(tester);
+      await tapButton(tester, 'Post a load');
+      server.answer('/v1/posted-loads', {'error': 'invalid_from'}, 400);
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      expect(errorAt('Pickup town', 'Type the pickup town only, like Pune.'),
+          findsOneWidget);
+      expect(find.byType(NvMessage), findsNothing);
+
+      server.answer('/v1/posted-loads',
+          {'error': 'earliest_pickup_in_the_past'}, 400);
       await tester.tap(find.text('Post load'));
       await tester.pumpAndSettle();
       expect(
-          find.text(
-              'Enter how many packages, the size of each, and inches or cm.'),
+          find.text('The first pickup day has passed. Choose today or later.'),
           findsOneWidget);
-      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+      expect(
+          tester.getTopLeft(find.text(
+                      'The first pickup day has passed. Choose today or later.'))
+                  .dy >
+              tester.getTopLeft(find.text('First pickup day')).dy,
+          isTrue,
+          reason: 'under the first pickup day');
+      expect(errorAt('Pickup town', 'Type the pickup town only, like Pune.'),
+          findsNothing,
+          reason: 'only the latest refusal shows');
+    });
+
+    testWidgets(
+        'the pickup day pickers run from today to one year ahead, with no limit on the window',
+        (tester) async {
+      final server = await searchWithNothingFound(tester);
+      await tapButton(tester, 'Post a load');
+      expect(find.textContaining('7 days'), findsNothing);
+      expect(find.textContaining('3 days'), findsNothing);
+      String day(DateTime date) => '${date.year}-${date.month}-${date.day}';
+      final now = todayInIndia();
+      final yearAhead = now.add(const Duration(days: 365));
+
+      await tester.tap(find.text(formatDate(now, withYear: true)).first);
+      await tester.pumpAndSettle();
+      var picker = tester.widget<DatePickerDialog>(find.byType(DatePickerDialog));
+      expect([day(picker.firstDate), day(picker.lastDate)],
+          [day(now), day(yearAhead)]);
+      final firstDay = now.add(const Duration(days: 60));
+      await typeInPicker(tester, firstDay);
+      expect(find.text(formatDate(firstDay, withYear: true)), findsNWidgets(2),
+          reason: 'the last day moves up to the new first day');
+
+      await tester.tap(find.text(formatDate(firstDay, withYear: true)).last);
+      await tester.pumpAndSettle();
+      picker = tester.widget<DatePickerDialog>(find.byType(DatePickerDialog));
+      expect([day(picker.firstDate), day(picker.lastDate)],
+          [day(firstDay), day(yearAhead)],
+          reason: 'the last day is on or after the first');
+      final lastDay = firstDay.add(const Duration(days: 20));
+      await typeInPicker(tester, lastDay);
+
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      final sent = postsTo(server, '/v1/posted-loads').single;
+      expect([sent['earliestPickupDate'], sent['latestPickupDate']],
+          [calendarDayText(firstDay), calendarDayText(lastDay)]);
     });
 
     testWidgets('the server refusing an eleventh open load is said in words',
@@ -201,10 +415,14 @@ void main() {
       await tapButton(tester, 'Cubic feet');
       await tester.tap(find.text('Post load'));
       await tester.pumpAndSettle();
+      final message = find.text(
+          'Your company already has 10 open loads. Withdraw one under My loads to post another.');
+      expect(message, findsOneWidget);
       expect(
-          find.text(
-              'Your company already has 10 open loads. Withdraw one under My loads to post another.'),
-          findsOneWidget);
+          tester.getTopLeft(message).dy >
+              tester.getTopLeft(find.text('Last pickup day')).dy,
+          isTrue,
+          reason: 'a refusal of the whole form shows by Post load, not at the top');
       expect(find.textContaining('HTTP'), findsNothing);
     });
 
@@ -344,6 +562,18 @@ void main() {
       expect(find.text('Not open for booking.'), findsNothing);
       await tapButton(tester, 'Open shipment');
       expect(find.text('Shipment ship-7'), findsOneWidget);
+    });
+
+    testWidgets('a load posted without a size shows no size line',
+        (tester) async {
+      final server = await showShipperApp(tester, '/customer/loads');
+      server.answer('/v1/posted-loads', {
+        'loads': [myLoad()..remove('packages')]
+      });
+      await tester.pumpAndSettle();
+      final words = wordsOnScreen(tester);
+      expect(words, contains('Bengaluru to Chennai'));
+      expect(words, isNot(contains('Size')));
     });
 
     testWidgets('no loads yet says where posting starts', (tester) async {

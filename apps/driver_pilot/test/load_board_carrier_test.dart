@@ -94,6 +94,25 @@ void main() {
       expect(find.text('Add a trip for this load'), findsOneWidget);
     });
 
+    testWidgets('a load posted without a size shows no size line',
+        (tester) async {
+      signIn(ownerServer(answers: {
+        '/v1/load-board': {
+          'loads': [
+            {...boardLoad()}..remove('packages')
+          ]
+        }
+      }));
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 2000));
+      final words = wordsOnScreen(tester);
+      expect(words, contains('Bengaluru to Chennai'));
+      expect(words, contains('500 kg'));
+      expect(words, isNot(contains('Size')),
+          reason: 'no size line, not "Size not given"');
+      expect(find.text('Add a trip for this load'), findsOneWidget);
+    });
+
     testWidgets('a driver gets no Load Board tab, and its address sends them Home',
         (tester) async {
       final asked = signIn(app.CarrierServer(

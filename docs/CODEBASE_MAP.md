@@ -34,7 +34,7 @@ page's other cards. Read only; it reads `GET /ops/posted-loads`.
 | File | What it does |
 |---|---|
 | `posted_load_words.dart` | The plain words both sides use for a posted load: route, size, pickup days, state label, and India calendar days |
-| `post_a_load.dart` | Shipper: the Post a load form, opened from a route search that found nothing (`LoadToPost` carries the search in memory) |
+| `post_a_load.dart` | Shipper: the Post a load form, opened from a route search that found nothing (`LoadToPost` carries the search in memory). Size is optional; each problem shows at its field and Post load scrolls to the first |
 | `my_loads.dart` | Shipper: My loads, each load with the trips carriers added; Book opens today's `/customer/book` for that trip |
 | `my_loads_row.dart` | Shipper: the My loads row on Home (under Book a trip for new goods) and first in each Book a trip view, for logins with `load.create` |
 | `load_board_screen.dart` | Carrier office: the board, opened from the office's Load Board tab. `seesLoadBoard()` is the office check (`trip.assign`) |
