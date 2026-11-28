@@ -37,17 +37,29 @@ type WorkflowSnapshot = {
 
 /**
  * Owner, 28 Nov 2026: the carrier hears of a booking only once it can be accepted (bookingReadyToAccept), and never
- * of one that closed unpaid: the expiry closed it, or its trip left while its checkout was not done.
+ * of one that closed before then: expired unpaid, left behind by its trip, or cancelled by Finance while unpaid.
+ * A carrier already told of a booking keeps hearing of it. That comes from the stored notices, not the booking's
+ * state now, so a cancel or a server restart does not change it.
  */
-function carrierHearsOf(store: Store, shipment: Shipment): boolean {
+function carrierHearsOf(store: Store, shipment: Shipment, carrierWasTold = false): boolean {
+  if (carrierWasTold) return true;
   if (shipment.status === "PENDING_CARRIER_ACCEPT") return bookingReadyToAccept(store, shipment);
-  if (shipment.status === "FAILED_CARRIER_REFUNDED") return shipment.unpaidBookingExpiredAtUtcMs == null && shipment.leftBehindAtUtcMs == null;
-  return true;
+  return shipment.status !== "FAILED_CARRIER_REFUNDED";
+}
+
+/** The shipments the carrier organization on them has a stored notice about. */
+function shipmentsTheCarrierWasToldOf(store: Store): Set<string> {
+  const told = new Set<string>();
+  for (const notice of store.notifications.values()) {
+    if (notice.shipmentId && notice.recipientOrgId === store.shipments.get(notice.shipmentId)?.carrierId) told.add(notice.shipmentId);
+  }
+  return told;
 }
 
 export function workflowSnapshot(store: Store): WorkflowSnapshot {
+  const carrierWasToldOf = shipmentsTheCarrierWasToldOf(store);
   return {
-    shipments: new Map([...store.shipments].map(([id, s]) => [id, { status: s.status, podAt: s.podAtUtcMs, podAcceptedAt: s.podAcceptedAtUtcMs, customerOrgId: s.customerOrgId, carrierId: s.carrierId, carrierHearsOfIt: carrierHearsOf(store, s) }])),
+    shipments: new Map([...store.shipments].map(([id, s]) => [id, { status: s.status, podAt: s.podAtUtcMs, podAcceptedAt: s.podAcceptedAtUtcMs, customerOrgId: s.customerOrgId, carrierId: s.carrierId, carrierHearsOfIt: carrierHearsOf(store, s, carrierWasToldOf.has(id)) }])),
     trips: new Map([...store.anchorTrips].map(([id, t]) => [id, { status: t.status, startedAt: t.startedAtUtcMs, completedAt: t.completedAtUtcMs, carrierId: t.carrierId, assignedDriverUserId: t.assignedDriverUserId }])),
     payments: new Map([...store.payments].map(([id, p]) => [id, { status: p.status, shipmentId: p.shipmentId, updatedAt: p.updatedAtUtcMs }])),
   };
@@ -790,7 +802,8 @@ export function sendConversationMessage(store: Store, shipmentId: string, input:
   const message: ConversationMessage = { id: randomUUID(), conversationId: conversation.id, sequence, senderUserId: principal.userId, senderOrgId: principal.organizationId, ...(senderRoleLabel ? { senderRoleLabel } : {}), body, clientRequestId: requestId, createdAtUtcMs: now };
   store.conversationMessages.set(message.id, message);
   store.conversations.set(conversation.id, { ...conversation, updatedAtUtcMs: now });
-  createNotifications(store, shipment, message.id, "conversation.message", now, message.id);
+  const carrierHearsOfIt = carrierHearsOf(store, shipment, shipmentsTheCarrierWasToldOf(store).has(shipment.id));
+  createNotifications(store, shipment, message.id, "conversation.message", now, message.id, undefined, undefined, carrierHearsOfIt ? undefined : "SHIPPER");
   return { message, created: true };
 }
 

@@ -3,11 +3,11 @@
 // The shipper's own notice keeps its timing.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asFinance, bookTestShipment, registerCompliantCarrier } from "../test/fixtures.ts";
+import { asFinance, asUser, bookTestShipment, registerCompliantCarrier } from "../test/fixtures.ts";
 import { createStore } from "./store.ts";
 import { failCarrierAndRefund, publishAnchorTripAsPilotDriver } from "./services.ts";
 import { applyRazorpayWebhookPayload } from "./razorpayWebhook.ts";
-import { captureWorkflowNotifications, workflowSnapshot } from "./notifications.ts";
+import { captureWorkflowNotifications, sendConversationMessage, workflowSnapshot } from "./notifications.ts";
 import { expireUnpaidBookings, UNPAID_BOOKING_CLOSES_AFTER_MS } from "./unpaidBookingExpiry.ts";
 
 const GURGAON = { lat: 28.4595, lng: 77.0266, label: "Gurugram" };
@@ -124,4 +124,74 @@ test("with mock payments the booking can be accepted at once, so the carrier hea
   const booked = notices(carrierUserId, "shipment.booked");
   assert.equal(booked.length, 1);
   assert.equal(booked[0]!.data.title, "New shipper load");
+});
+
+function lateCapture(store: ReturnType<typeof createStore>, shipmentId: string) {
+  applyRazorpayWebhookPayload(store, {
+    event: "payment.captured",
+    payload: { payment: { entity: { id: `pay_late_${shipmentId}`, order_id: `order_${shipmentId}`, status: "captured" } } },
+  });
+}
+
+test("an unpaid booking Finance cancels sends the carrier nothing, even when Razorpay reports a payment later", async () => {
+  useRazorpay();
+  const { store, snapshot, shipment, carrierUserId, shipperUserId, notices } = bookedTrip();
+  await asFinance(store, () => failCarrierAndRefund(store, { shipmentId: shipment.id }));
+  captureWorkflowNotifications(store, snapshot);
+  lateCapture(store, shipment.id);
+  assert.equal(store.payments.get(shipment.paymentId)!.status, "CAPTURED_AFTER_CANCEL");
+  captureWorkflowNotifications(store, snapshot);
+  assert.equal(notices(carrierUserId).length, 0, "the carrier was never told of this booking");
+  assert.ok(notices(shipperUserId, "payment.status_changed").length > 0, "the shipper still hears of the payment");
+});
+
+test("the carrier stays untold of a cancelled unpaid booking after the server restarts", async () => {
+  useRazorpay();
+  const { store, snapshot, shipment, carrierUserId, notices } = bookedTrip();
+  await asFinance(store, () => failCarrierAndRefund(store, { shipmentId: shipment.id }));
+  captureWorkflowNotifications(store, snapshot);
+  const afterRestart = workflowSnapshot(store);
+  lateCapture(store, shipment.id);
+  captureWorkflowNotifications(store, afterRestart);
+  assert.equal(notices(carrierUserId).length, 0);
+});
+
+test("a carrier told of a booking keeps hearing of it after it is cancelled, across a restart", async () => {
+  useRazorpay();
+  const { store, snapshot, shipment, carrierUserId, notices } = bookedTrip();
+  authorize(store, shipment.id);
+  captureWorkflowNotifications(store, snapshot);
+  await asFinance(store, () => failCarrierAndRefund(store, { shipmentId: shipment.id }));
+  captureWorkflowNotifications(store, snapshot);
+  const afterRestart = workflowSnapshot(store);
+  lateCapture(store, shipment.id);
+  captureWorkflowNotifications(store, afterRestart);
+  const latePaymentNotices = notices(carrierUserId, "payment.status_changed").filter((n) => n.eventId.includes("->CAPTURED_AFTER_CANCEL"));
+  assert.equal(latePaymentNotices.length, 1, "the late payment reaches the carrier office");
+});
+
+test("a shipper's message on an unpaid booking does not alert the carrier", () => {
+  useRazorpay();
+  const { store, shipment, carrierUserId, shipperUserId, notices } = bookedTrip();
+  asUser(store, shipperUserId, () => sendConversationMessage(store, shipment.id, { body: "Can you take this?", clientRequestId: "unpaid-1" }), shipment.customerOrgId);
+  assert.equal(notices(carrierUserId, "conversation.message").length, 0);
+  assert.equal(store.conversationMessages.size, 1, "the message is kept in the conversation");
+});
+
+test("once the booking is ready, a shipper's message alerts the carrier", () => {
+  useRazorpay();
+  const { store, snapshot, shipment, carrierUserId, shipperUserId, notices } = bookedTrip();
+  authorize(store, shipment.id);
+  captureWorkflowNotifications(store, snapshot);
+  asUser(store, shipperUserId, () => sendConversationMessage(store, shipment.id, { body: "Paid now.", clientRequestId: "ready-1" }), shipment.customerOrgId);
+  assert.equal(notices(carrierUserId, "conversation.message").length, 1);
+});
+
+test("a shipper's message on a booking that closed unpaid does not alert the carrier", () => {
+  useRazorpay();
+  const { store, snapshot, shipment, carrierUserId, shipperUserId, notices } = bookedTrip({ ageMs: UNPAID_BOOKING_CLOSES_AFTER_MS + 1000 });
+  expireUnpaidBookings(store);
+  captureWorkflowNotifications(store, snapshot);
+  asUser(store, shipperUserId, () => sendConversationMessage(store, shipment.id, { body: "Still there?", clientRequestId: "expired-1" }), shipment.customerOrgId);
+  assert.equal(notices(carrierUserId).length, 0);
 });
