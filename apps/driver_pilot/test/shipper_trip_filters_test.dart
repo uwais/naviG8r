@@ -1,6 +1,7 @@
 // Search and filters on Book a trip (owner request, 18 Nov 2026): town words matched at the start of a word, a
 // day, carrier chips or a carrier list once there are more than five, truck size chips, a count line, Clear all,
 // and an empty result that says what to change. Names and places are the mockups' synthetic ones.
+import 'package:driver_pilot/driver_theme.dart';
 import 'package:driver_pilot/shipper/trip_filters.dart';
 import 'package:driver_pilot/ui/nv_field.dart';
 import 'package:driver_pilot/ui/tokens.dart';
@@ -491,7 +492,7 @@ void main() {
       await tester.scrollUntilVisible(last, 100,
           scrollable: find
               .descendant(of: sheet(), matching: find.byType(Scrollable))
-              .last);
+              .first);
       await tester.pumpAndSettle();
       final lastRow =
           find.ancestor(of: last, matching: find.byType(RadioListTile<String>));
@@ -502,6 +503,71 @@ void main() {
       await tester.tap(last);
       await tester.pumpAndSettle();
       expect(find.text('Carrier: Carrier number 9'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'at 360 x 640 and 200% text with the keyboard open, the list scrolls whole: a carrier and Cancel are reachable',
+        (tester) async {
+      // The filter bar on a plain scrolling screen, so the sheet is the only thing under test: the full
+      // Book a trip screen has its own header to fit above a keyboard at this size.
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final filters = TripFilters();
+      addTearDown(filters.dispose);
+      final thirtyTrips = [
+        for (var index = 0; index < 30; index++)
+          _trip('trip-$index',
+              leavesInDays: 1, carrier: 'Carrier number $index'),
+      ];
+      await tester.pumpWidget(MaterialApp(
+          theme: DriverTheme.theme(),
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: ListenableBuilder(
+                      listenable: filters,
+                      builder: (_, __) => TripFilterBar(
+                          filters: filters, trips: thirtyTrips))))));
+      await openCarrierList(tester);
+      await tester.tap(sheetSearch());
+      // A phone keyboard, in physical pixels: scaled by the pixel ratio set above.
+      tester.view.viewInsets =
+          FakeViewPadding(bottom: 300 * tester.view.devicePixelRatio);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull,
+          reason: 'nothing in the sheet overflows over the keyboard');
+
+      const aboveKeyboard = Rect.fromLTWH(0, 0, 360, 340);
+      bool shown(Finder finder) {
+        final rect = tester.getRect(finder);
+        return aboveKeyboard.contains(rect.topLeft) &&
+            aboveKeyboard.contains(rect.bottomRight);
+      }
+
+      final sheetScroll =
+          find.descendant(of: sheet(), matching: find.byType(Scrollable)).first;
+      final firstCarrier = find.descendant(
+          of: sheet(),
+          matching:
+              find.widgetWithText(RadioListTile<String>, 'Carrier number 0'));
+      await tester.scrollUntilVisible(firstCarrier, 50,
+          scrollable: sheetScroll);
+      await tester.pumpAndSettle();
+      expect(shown(firstCarrier), isTrue,
+          reason: 'a carrier row can be brought above the keyboard');
+
+      final cancel = find.descendant(
+          of: sheet(), matching: find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.scrollUntilVisible(cancel, 100, scrollable: sheetScroll);
+      await tester.pumpAndSettle();
+      expect(shown(cancel), isTrue,
+          reason: 'Cancel can be brought above the keyboard');
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(sheet(), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

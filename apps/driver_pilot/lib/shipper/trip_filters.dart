@@ -292,7 +292,8 @@ Widget tripFilterCount(TripFilters filters, int shown, int all) {
           style: NvText.caption));
 }
 
-/// Every carrier, when there are too many for chips: a search box over a list that scrolls inside the sheet.
+/// Every carrier, when there are too many for chips: a search box over the list, all of it scrolling as one
+/// inside the sheet, so a small phone with large text and the keyboard open still reaches every row and Cancel.
 /// One tap picks a carrier and closes the list; Any carrier stays on top, so the filter can always be cleared.
 class _CarrierList extends StatefulWidget {
   const _CarrierList({required this.carriers, required this.chosen});
@@ -327,56 +328,55 @@ class _CarrierListState extends State<_CarrierList> {
     // NvChoiceRows drops a null choice, so Any carrier is the empty name here and becomes null on the way out.
     void pick(String name) =>
         Navigator.of(context).pop<(String?,)>((name.isEmpty ? null : name,));
+    // The keyboard padding sits outside the scroll, so the scrolling part ends at the top of the keyboard.
     return Padding(
-      padding: EdgeInsets.fromLTRB(NvSpace.gutter, 0, NvSpace.gutter,
-          NvSpace.s6 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            namesRoute: true,
-            child: Text("Which carrier?",
-                style: NvText.heading.copyWith(fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(height: NvSpace.s3),
-          NvField(
-            label: "Search carriers",
-            controller: _words,
-            textCapitalization: TextCapitalization.words,
-          ),
-          const SizedBox(height: NvSpace.s2),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                NvChoiceRows<String>(
-                  options: [
-                    const NvChoice("", "Any carrier"),
-                    for (final name in matching) NvChoice(name, name),
-                  ],
-                  selected: widget.chosen ?? "",
-                  onChanged: pick,
-                ),
-                if (matching.isEmpty) ...[
-                  const SizedBox(height: NvSpace.s3),
-                  Semantics(
-                      liveRegion: true,
-                      child: const Text("No carriers match. Try other words.",
-                          style: NvText.body)),
-                ],
-              ],
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+            NvSpace.gutter, 0, NvSpace.gutter, NvSpace.s6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              namesRoute: true,
+              child: Text("Which carrier?",
+                  style:
+                      NvText.heading.copyWith(fontWeight: FontWeight.w700)),
             ),
-          ),
-          const SizedBox(height: NvSpace.s3),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(NvSpace.targetMin)),
-            onPressed: () => Navigator.of(context).maybePop(),
-            child: const Text("Cancel", textAlign: TextAlign.center),
-          ),
-        ],
+            const SizedBox(height: NvSpace.s3),
+            NvField(
+              label: "Search carriers",
+              controller: _words,
+              textCapitalization: TextCapitalization.words,
+            ),
+            const SizedBox(height: NvSpace.s2),
+            NvChoiceRows<String>(
+              options: [
+                const NvChoice("", "Any carrier"),
+                for (final name in matching) NvChoice(name, name),
+              ],
+              selected: widget.chosen ?? "",
+              onChanged: pick,
+            ),
+            if (matching.isEmpty) ...[
+              const SizedBox(height: NvSpace.s3),
+              Semantics(
+                  liveRegion: true,
+                  child: const Text("No carriers match. Try other words.",
+                      style: NvText.body)),
+            ],
+            const SizedBox(height: NvSpace.s3),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(NvSpace.targetMin)),
+              onPressed: () => Navigator.of(context).maybePop(),
+              child: const Text("Cancel", textAlign: TextAlign.center),
+            ),
+          ],
+        ),
       ),
     );
   }
