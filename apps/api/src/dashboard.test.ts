@@ -295,6 +295,7 @@ test("canonical admin grants survive restart and cannot remove the last administ
         "POST",
         { userId: f.admin.user.id, orgId: f.admin.orgId, roles: [] },
         f.tokens.admin,
+        headers,
       )
     ).status,
     409,

@@ -4,7 +4,7 @@ import { isActiveEntity } from "./softDelete.ts";
 import { authorizationContext, AuthorizationError, legacyRoles, recordAudit, requirePermission, type Role } from "./rbac.ts";
 import { FixedWindowRateLimiter } from "./http/rateLimit.ts";
 import { findUserByPhone, storedCountryCode } from "./phone.ts";
-import { registerCustomerUser } from "./services.ts";
+import { hasCustomerMembership, registerCustomerUser } from "./services.ts";
 import { reason as requireReasonCode, setInternalAccess } from "./dashboard.ts";
 
 export const STAFF_ROLES: readonly Role[] = ["ADMIN", "OPS", "FINANCE"];
@@ -59,10 +59,7 @@ export function addStaff(store: Store, input: { fullName?: unknown; phone?: unkn
   let user = findUserByPhone(store, input.phone, input.countryCode);
   if (user && !isActiveEntity(user)) throw new AuthorizationError("account_inactive", 409);
   if (user) {
-    const elsewhere = [...store.memberships.values()].some((m) =>
-      m.userId === user!.id && m.orgId !== p.organizationId && isActiveEntity(m) &&
-      isActiveEntity(store.organizations.get(m.orgId)) && store.organizations.get(m.orgId)!.kind !== "PLATFORM");
-    if (elsewhere) throw new AuthorizationError("staff_number_has_customer_account", 409);
+    if (hasCustomerMembership(store, user.id)) throw new AuthorizationError("staff_number_has_customer_account", 409);
     // Adding replaces nothing: existing staff have their roles changed from their row in the list.
     if (rolesOf(store, user.id, p.organizationId).length > 0) throw new AuthorizationError("already_staff", 409);
     // The typed name must match the account's, so a wrong digit reaches a stranger's account only by refusal.
@@ -88,15 +85,24 @@ export function changeStaffRoles(store: Store, userId: string, input: { roles?: 
 
 export type StaffReply = { status: number; body: unknown; retryAfterSeconds?: number };
 
+export type StaffWriteLimit = () => { allowed: boolean; retryAfterSeconds: number };
+
+/**
+ * Adding staff makes accounts, so one admin session gets a bounded number of staff writes. One limit is shared by
+ * every route that changes platform roles, so the older routes are no way around it.
+ */
+export function staffWriteLimit(): StaffWriteLimit {
+  const limiter = new FixedWindowRateLimiter();
+  return () => limiter.consume(`staff-write:user:${authorizationContext.getStore()?.principal?.userId}`, 30, 600_000);
+}
+
 /** GET, POST /v1/ops/staff and PUT /v1/ops/staff/:userId; answers undefined for any other route. */
-export function staffRoutes() {
-  const writeLimiter = new FixedWindowRateLimiter();
+export function staffRoutes(consumeStaffWrite: StaffWriteLimit = staffWriteLimit()) {
   return async (store: Store, method: string, path: string, readBody: () => Promise<unknown>): Promise<StaffReply | undefined> => {
     if (method === "GET" && path === "/v1/ops/staff") return { status: 200, body: { staff: listStaff(store) } };
     const memberRoute = /^\/v1\/ops\/staff\/([^/]+)$/.exec(path);
     if (!(method === "POST" && path === "/v1/ops/staff") && !(method === "PUT" && memberRoute)) return undefined;
-    // Adding staff makes accounts, so one admin session gets a bounded number of writes.
-    const limit = writeLimiter.consume(`staff-write:user:${authorizationContext.getStore()?.principal?.userId}`, 30, 600_000);
+    const limit = consumeStaffWrite();
     if (!limit.allowed) return { status: 429, body: { error: "staff_write_rate_limited" }, retryAfterSeconds: limit.retryAfterSeconds };
     const body = ((await readBody()) ?? {}) as Record<string, unknown>;
     if (memberRoute) return { status: 200, body: { staffMember: changeStaffRoles(store, decodeURIComponent(memberRoute[1]!), body) } };

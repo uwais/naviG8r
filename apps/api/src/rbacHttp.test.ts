@@ -64,10 +64,11 @@ test("HTTP compliance, POD acceptance, finance separation and safe audits persis
 
 test("HTTP role management rejects unknown roles; revocation takes effect immediately and after restart", async t => {
   const f = await httpFixture(t);
-  const payload = { userId: f.finance.userId, orgId: f.finance.orgId, roles: ["ROOT"] };
-  assert.equal((await f.request("/v1/roles", "POST", payload, f.tokens.admin)).status, 400);
-  assert.equal((await f.request("/v1/roles", "POST", { ...payload, roles: [] }, f.tokens.ops)).status, 403);
-  assert.equal((await f.request("/v1/roles", "POST", { ...payload, roles: [] }, f.tokens.admin)).status, 200);
+  const payload = { userId: f.finance.userId, orgId: f.finance.orgId, roles: ["ROOT"] }, reason = { "x-reason-code": "STAFF_LEFT" };
+  const unknownRole = await f.request("/v1/roles", "POST", payload, f.tokens.admin, reason);
+  assert.deepEqual([unknownRole.status, unknownRole.body.error], [400, "invalid_role"]);
+  assert.equal((await f.request("/v1/roles", "POST", { ...payload, roles: [] }, f.tokens.ops, reason)).status, 403);
+  assert.equal((await f.request("/v1/roles", "POST", { ...payload, roles: [] }, f.tokens.admin, reason)).status, 200);
   assert.equal((await f.request("/payout-batches/run", "POST", {}, f.tokens.finance)).status, 403);
   const restored = loadStoreFromDisk(f.dataFilePath!);
   assert.deepEqual(resolvePrincipal(restored, f.finance.userId).roles, []);
