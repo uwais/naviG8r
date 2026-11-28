@@ -1,8 +1,8 @@
 // Owner, 23 Oct 2026 (O3): a booking waiting for the carrier that the shipper has not finished (readyToAccept
-// false) is not the office's to act on. Home gives no Accept a booking task, Accept is off with "Waiting for the
-// shipper.", the Bookings list says so, and the start sheet says such bookings close at the start. Dispatchers
-// read these screens, so nothing says payment. Also R3: after Start, sharing and the snackbar do not wait for
-// the bookings to load again.
+// false) is not the office's to act on. Home gives no Accept a booking task, Accept is off with the reason, the
+// Bookings list says so, and the start sheet says such bookings close at the start. Owner, 28 Nov 2026: the
+// office is told it waits for the shipper's payment, never an amount. Also R3: after Start, sharing and the
+// snackbar do not wait for the bookings to load again.
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -21,6 +21,7 @@ import 'support/eway_bill_fixtures.dart' show finalBill;
 import 'support/mock_api.dart';
 
 final _paymentWords = RegExp(r'pay|paid|₹', caseSensitive: false);
+const _waitingWords = "Waiting for the shipper's payment";
 
 Map<String, dynamic> waitingForShipper() =>
     {...pending(), 'id': 'shipment-a', 'readyToAccept': false};
@@ -48,26 +49,27 @@ void main() {
       expect(screenWords(tester), isNot(contains(_paymentWords)));
     });
 
-    testWidgets('Accept is off, with Waiting for the shipper.', (tester) async {
+    testWidgets("Accept is off, with Waiting for the shipper's payment.",
+        (tester) async {
       signInAsOwner();
       answer(bookings: [waitingForShipper()], trips: [trip()]);
       await mountRouted(tester,
           const DriverShipmentDetailScreen(shipmentId: 'shipment-a'));
-      expect(find.text('Waiting for the shipper.'), findsOneWidget);
+      expect(find.text('$_waitingWords.'), findsOneWidget);
       final accept = tester.widget<FilledButton>(
           find.widgetWithText(FilledButton, 'Accept'));
       expect(accept.onPressed, isNull);
-      expect(screenWords(tester), isNot(contains(_paymentWords)));
+      expect(screenWords(tester), isNot(contains('₹')));
     });
 
-    testWidgets('the Bookings list says Waiting for the shipper',
+    testWidgets("the Bookings list says Waiting for the shipper's payment",
         (tester) async {
       signInAsOwner();
       answer(bookings: [waitingForShipper()], trips: [trip()]);
       await mountRouted(tester, const DriverShipmentsScreen());
-      expect(find.text('Waiting for the shipper'), findsOneWidget);
+      expect(find.text(_waitingWords), findsOneWidget);
       expect(find.text('Waiting for you'), findsNothing);
-      expect(screenWords(tester), isNot(contains(_paymentWords)));
+      expect(screenWords(tester), isNot(contains('₹')));
     });
 
     testWidgets('the start sheet says those bookings close at the start',
@@ -94,7 +96,7 @@ void main() {
           inSheet(find.text(
               'Bookings still waiting for the shipper close when you start.')),
           findsOneWidget);
-      expect(screenWords(tester), isNot(contains(_paymentWords)));
+      expect(screenWords(tester), isNot(contains('₹')));
     });
   });
 
