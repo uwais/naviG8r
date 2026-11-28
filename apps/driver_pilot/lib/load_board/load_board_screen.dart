@@ -1,6 +1,7 @@
 // The Load Board (Load Board phase 1, 4 Nov 2026): open loads shippers posted, soonest pickup first, for the office
-// of an approved carrier. Never a driver. A load shows its towns, weight, size and pickup days, and nothing else:
-// no amount, no shipper, no address. "Add a trip for this load" opens today's Add a trip form, filled in.
+// of an approved carrier. Never a driver. A load shows its towns, weight, size if given and pickup days, and nothing
+// else: no amount, no shipper, no address. "Add a trip for this load" opens today's Add a trip form, filled in. The
+// Load alerts switch sits on top, the same setting as on Profile.
 import "dart:async";
 
 import "package:dio/dio.dart" show DioException;
@@ -14,6 +15,7 @@ import "../ui/nv_list_card.dart";
 import "../ui/nv_refresh_button.dart";
 import "../ui/nv_section_card.dart";
 import "../ui/tokens.dart";
+import "load_alerts_switch.dart";
 import "posted_load_words.dart";
 import "trip_for_load.dart";
 
@@ -132,6 +134,8 @@ class _LoadBoardScreenState extends State<LoadBoardScreen> {
               ),
               NvRefreshButton(loading: _loading, onPressed: _load),
             ]),
+            const SizedBox(height: NvSpace.s3),
+            const LoadAlertsSwitch(),
             if (_loading && _loads.isEmpty && _failure == null) ...[
               const SizedBox(height: NvSpace.s3),
               const NvListLoadingCard(),

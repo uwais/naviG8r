@@ -305,6 +305,65 @@ void main() {
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     });
 
+    testWidgets(
+        'the Load Board shows the same Load alerts switch: off on the board is off on Profile',
+        (tester) async {
+      final server = ownerServer();
+      app.signInToCarrierApp(server);
+      var alertsOn = true;
+      final saves = <Object?>[];
+      api.dio.httpClientAdapter = MockApiAdapter((request) {
+        if (request.path == '/v1/me/settings') {
+          if (request.method == 'PATCH') {
+            saves.add(request.data);
+            alertsOn = (request.data as Map)['loadAlerts'] as bool;
+          }
+          return jsonResponse({'loadAlerts': alertsOn});
+        }
+        return server.answer(request);
+      });
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 3000));
+      expect(find.text('Load alerts'), findsOneWidget);
+      expect(find.text('Tell me when a shipper posts a load.'), findsOneWidget);
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget,
+          reason: 'the board still lists its loads');
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(saves, [
+        {'loadAlerts': false}
+      ]);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.text('Profile')));
+      await tester.pumpAndSettle();
+      expect(find.text('Load alerts'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse,
+          reason: 'one setting, shown in both places');
+    });
+
+    testWidgets('the Load alerts switch on the board says when it cannot load',
+        (tester) async {
+      final server = ownerServer();
+      app.signInToCarrierApp(server);
+      api.dio.httpClientAdapter = MockApiAdapter((request) {
+        if (request.path == '/v1/me/settings') {
+          return jsonResponse({'error': 'unavailable'}, 503);
+        }
+        return server.answer(request);
+      });
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 3000));
+      expect(find.text('Could not load this setting.'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull,
+          reason: 'nothing to switch until the setting is known');
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget,
+          reason: 'the board still shows');
+    });
+
     testWidgets('a driver Profile has no Load alerts', (tester) async {
       signIn(app.CarrierServer(allowed: app.driverAllowed, subrole: 'DRIVER'));
       await app.mountCarrierApp(tester, '/driver/profile',

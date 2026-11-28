@@ -38,7 +38,7 @@ page's other cards. Read only; it reads `GET /ops/posted-loads`.
 | `my_loads.dart` | Shipper: My loads, each load with the trips carriers added; Book opens today's `/customer/book` for that trip |
 | `load_board_screen.dart` | Carrier office: the board, opened from the office's Load Board tab. `seesLoadBoard()` is the office check (`trip.assign`) |
 | `trip_for_load.dart` | Carrier office: what today's Add a trip form gets for a load (`LoadForTrip`), the line above the form, and the server's refusals in words |
-| `load_alerts_switch.dart` | Carrier office: the Load alerts on or off switch on the Company screen |
+| `load_alerts_switch.dart` | Carrier office: the Load alerts on or off switch, shown at the top of the Load Board and on Profile. Both read and save the one `/v1/me/settings` value |
 
 Wiring outside the folder: the Post a load button is in `_NoMatchBox` (`shipper/find_a_lane.dart`); the routes
 `/customer/post-load` and `/customer/loads` are in `shipper/shipper_routes.dart`, `/driver/load-board` and
