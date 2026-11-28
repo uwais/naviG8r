@@ -1,6 +1,6 @@
-// Search and filters on Book a trip (owner request, 18 Nov 2026): town words, a day, carrier and truck size chips
-// built from the trips shown, Clear all, and an empty result that says what to change. Names and places are the
-// mockups' synthetic ones.
+// Search and filters on Book a trip (owner request, 18 Nov 2026): town words matched at the start of a word, a
+// day, carrier chips or a carrier list once there are more than five, truck size chips, a count line, Clear all,
+// and an empty result that says what to change. Names and places are the mockups' synthetic ones.
 import 'package:driver_pilot/shipper/trip_filters.dart';
 import 'package:driver_pilot/ui/nv_field.dart';
 import 'package:driver_pilot/ui/tokens.dart';
@@ -66,9 +66,58 @@ void main() {
       final middle = _top(tester, 'Mysuru to Hassan');
       final later = _top(tester, 'Bengaluru to Hyderabad');
       expect(soonest < middle && middle < later, isTrue);
-      expect(find.textContaining('Showing'), findsNothing,
-          reason: 'no count line until a filter is on');
       expect(find.text('Clear all filters'), findsNothing);
+    });
+
+    testWidgets(
+        'a count line shows before any filter, says "Showing" once one is on, and goes back on Clear all',
+        (tester) async {
+      await _openBrowse(tester);
+      expect(find.text('3 trips.'), findsOneWidget,
+          reason: 'the shipper sees how many trips there are before typing');
+      expect(find.textContaining('Showing'), findsNothing);
+
+      await tester.enterText(_search(), 'Mys');
+      await tester.pumpAndSettle();
+      expect(find.text('Showing 1 of 3 trips.'), findsOneWidget);
+      expect(find.text('3 trips.'), findsNothing);
+
+      await tester.tap(find.text('Clear all filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 trips.'), findsOneWidget);
+    });
+
+    testWidgets('one trip reads "1 trip."', (tester) async {
+      final server = await showShipperApp(tester, '/customer/trips');
+      server.answer('/anchor-trips', {
+        'trips': [_trip('a', leavesInDays: 1)]
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('1 trip.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'one letter matches only towns with a word starting with it, live as each letter is typed',
+        (tester) async {
+      await _openBrowse(tester);
+      await tester.enterText(_search(), 'a');
+      await tester.pumpAndSettle();
+      expect(find.text('No trips match these filters.'), findsOneWidget,
+          reason: 'no From or To town has a word starting with A, though most have an a inside');
+      expect(find.text('Showing 0 of 3 trips.'), findsOneWidget);
+
+      await tester.enterText(_search(), 'h');
+      await tester.pumpAndSettle();
+      expect(find.text('Bengaluru to Hyderabad'), findsOneWidget);
+      expect(find.text('Mysuru to Hassan'), findsOneWidget);
+      expect(find.text('Bengaluru to Chennai'), findsNothing,
+          reason: 'Chennai has an h inside, not at the start');
+
+      await tester.enterText(_search(), 'hy');
+      await tester.pumpAndSettle();
+      expect(find.text('Bengaluru to Hyderabad'), findsOneWidget);
+      expect(find.text('Mysuru to Hassan'), findsNothing,
+          reason: 'the list narrows on each letter, with no Done needed');
     });
 
     testWidgets('the search box matches the town a trip leaves from or goes to',
@@ -189,7 +238,7 @@ void main() {
               matching: find.byType(Scrollable))
           .first;
       await tester.scrollUntilVisible(_search(), 100, scrollable: list);
-      await tester.enterText(_search(), 'a');
+      await tester.enterText(_search(), 'h');
       await tester.pumpAndSettle();
       for (final label in ['Any day', 'Ravi Roadways', 'Large', 'Clear all filters']) {
         final target = find.text(label);
@@ -234,6 +283,8 @@ void main() {
       final chennai = _top(tester, 'Bengaluru to Chennai');
       expect(hyderabad < chennai, isTrue,
           reason: 'the server sent it first, as closest; the filters never re-sort');
+      expect(find.text('3 trips.'), findsOneWidget,
+          reason: 'the count line shows over the results before any filter too');
 
       await _tapChip(tester, 'Medium');
       expect(find.text('Bengaluru to Hyderabad'), findsNothing);
@@ -245,7 +296,244 @@ void main() {
     });
   });
 
+  group('Book a trip, many carriers', () {
+    const sixCarriers = [
+      'Ravi Roadways',
+      'Deccan Movers',
+      'Kaveri Logistics',
+      'Nilgiri Freight',
+      'Sahyadri Transport',
+      'Coastal Carriers',
+    ];
+    final sixTrips = [
+      for (final (index, carrier) in sixCarriers.indexed)
+        _trip('trip-$index',
+            leavesInDays: index + 1,
+            to: 'Town $index',
+            carrier: carrier,
+            size: index.isEven ? 'MEDIUM' : 'LARGE'),
+    ];
+
+    Future<void> openWith(WidgetTester tester, List<Map<String, dynamic>> trips,
+        {double height = 2400}) async {
+      final server =
+          await showShipperApp(tester, '/customer/trips', height: height);
+      server.answer('/anchor-trips', {'trips': trips});
+      await tester.pumpAndSettle();
+    }
+
+    Finder sheetSearch() => find.descendant(
+        of: find.widgetWithText(NvField, 'Search carriers'),
+        matching: find.byType(TextField));
+
+    Future<void> openCarrierList(WidgetTester tester) async {
+      final button = find.text('Carrier: Any');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    Finder sheet() => find.byType(BottomSheet);
+
+    testWidgets('five carriers still show as chips', (tester) async {
+      await openWith(tester, sixTrips.sublist(0, 5));
+      expect(find.widgetWithText(ChoiceChip, 'Any carrier'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Sahyadri Transport'),
+          findsOneWidget);
+      expect(find.text('Carrier: Any'), findsNothing);
+    });
+
+    testWidgets(
+        'six carriers show one Carrier: Any button instead of chips; truck size stays chips',
+        (tester) async {
+      await openWith(tester, sixTrips);
+      expect(find.text('Carrier: Any'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Any carrier'), findsNothing);
+      for (final carrier in sixCarriers) {
+        expect(find.widgetWithText(ChoiceChip, carrier), findsNothing);
+      }
+      expect(find.widgetWithText(ChoiceChip, 'Any size'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Large'), findsOneWidget);
+      expect(tester.getSize(find.ancestor(
+              of: find.text('Carrier: Any'),
+              matching: find.byType(OutlinedButton))).width,
+          tester.getSize(find.ancestor(
+              of: find.text('Any day'),
+              matching: find.byType(OutlinedButton))).width,
+          reason: 'full width, like the day button above it');
+    });
+
+    testWidgets(
+        'the button opens every carrier A to Z with Any first; picking one closes the list and filters',
+        (tester) async {
+      await openWith(tester, sixTrips);
+      await openCarrierList(tester);
+      final rows = tester
+          .widgetList<RadioListTile<String>>(find.descendant(
+              of: sheet(), matching: find.byType(RadioListTile<String>)))
+          .map((row) => (row.title as Text).data)
+          .toList();
+      expect(rows, [
+        'Any carrier',
+        'Coastal Carriers',
+        'Deccan Movers',
+        'Kaveri Logistics',
+        'Nilgiri Freight',
+        'Ravi Roadways',
+        'Sahyadri Transport',
+      ]);
+
+      final kaveri = find.descendant(
+          of: sheet(), matching: find.text('Kaveri Logistics'));
+      await tester.ensureVisible(kaveri);
+      await tester.pumpAndSettle();
+      await tester.tap(kaveri);
+      await tester.pumpAndSettle();
+      expect(sheet(), findsNothing, reason: 'one tap picks and closes');
+      expect(find.text('Carrier: Kaveri Logistics'), findsOneWidget);
+      expect(find.text('Bengaluru to Town 2'), findsOneWidget);
+      expect(find.text('Bengaluru to Town 0'), findsNothing);
+      expect(find.text('Showing 1 of 6 trips.'), findsOneWidget);
+
+      await tester.tap(find.text('Carrier: Kaveri Logistics'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.descendant(of: sheet(), matching: find.text('Any carrier')));
+      await tester.pumpAndSettle();
+      expect(find.text('Carrier: Any'), findsOneWidget);
+      expect(find.text('6 trips.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'the search in the list matches the start of a word in the name, and says when nothing matches',
+        (tester) async {
+      await openWith(tester, sixTrips);
+      await openCarrierList(tester);
+      Finder row(String name) => find.descendant(
+          of: sheet(), matching: find.widgetWithText(RadioListTile<String>, name));
+
+      await tester.enterText(sheetSearch(), 'tra');
+      await tester.pumpAndSettle();
+      expect(row('Sahyadri Transport'), findsOneWidget);
+      expect(row('Coastal Carriers'), findsNothing,
+          reason: 'a word inside, not at the start');
+      expect(row('Ravi Roadways'), findsNothing);
+      expect(row('Any carrier'), findsOneWidget,
+          reason: 'Any stays on top, so the filter can always be cleared');
+
+      await tester.enterText(sheetSearch(), 'Pune');
+      await tester.pumpAndSettle();
+      expect(find.text('No carriers match. Try other words.'), findsOneWidget);
+    });
+
+    testWidgets('Cancel closes the list and changes nothing', (tester) async {
+      await openWith(tester, sixTrips);
+      await openCarrierList(tester);
+      final cancel =
+          find.descendant(of: sheet(), matching: find.text('Cancel'));
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(sheet(), findsNothing);
+      expect(find.text('Carrier: Any'), findsOneWidget);
+      expect(find.text('6 trips.'), findsOneWidget);
+    });
+
+    testWidgets('Clear all sets the button back to Carrier: Any',
+        (tester) async {
+      await openWith(tester, sixTrips);
+      await openCarrierList(tester);
+      await tester.tap(
+          find.descendant(of: sheet(), matching: find.text('Ravi Roadways')));
+      await tester.pumpAndSettle();
+      expect(find.text('Carrier: Ravi Roadways'), findsOneWidget);
+      await tester.ensureVisible(find.text('Clear all filters'));
+      await tester.tap(find.text('Clear all filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Carrier: Any'), findsOneWidget);
+    });
+
+    testWidgets(
+        'on a 360 x 640 phone at 200% text, the button and the list fit, and every row is 48 dp tall',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final thirtyTrips = [
+        for (var index = 0; index < 30; index++)
+          _trip('trip-$index',
+              leavesInDays: 1, carrier: 'Carrier number $index'),
+      ];
+      await openWith(tester, thirtyTrips, height: 640);
+      expect(tester.takeException(), isNull);
+      final list = find
+          .descendant(
+              of: find.byType(ListView).first,
+              matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(find.text('Carrier: Any'), 100,
+          scrollable: list);
+      await tester.pumpAndSettle();
+      final button = find.ancestor(
+          of: find.text('Carrier: Any'), matching: find.byType(OutlinedButton));
+      expect(tester.getSize(button).height,
+          greaterThanOrEqualTo(NvSpace.targetMin));
+      expect(tester.getRect(button).right, lessThanOrEqualTo(360));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(sheet()).bottom, lessThanOrEqualTo(640),
+          reason: 'the list scrolls inside the sheet; the sheet stays on screen');
+
+      final last = find.descendant(
+          of: sheet(), matching: find.text('Carrier number 9'));
+      await tester.scrollUntilVisible(last, 100,
+          scrollable: find
+              .descendant(of: sheet(), matching: find.byType(Scrollable))
+              .last);
+      await tester.pumpAndSettle();
+      final lastRow =
+          find.ancestor(of: last, matching: find.byType(RadioListTile<String>));
+      expect(tester.getSize(lastRow).height,
+          greaterThanOrEqualTo(NvSpace.targetMin));
+      expect(tester.getRect(lastRow).right, lessThanOrEqualTo(360));
+      expect(tester.getRect(sheetSearch()).right, lessThanOrEqualTo(360));
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(find.text('Carrier: Carrier number 9'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('TripFilters', () {
+    test('town words match the start of any word in the From or To town, not a letter inside', () {
+      final filters = TripFilters();
+      addTearDown(filters.dispose);
+      final toKolar = {'originCity': 'Hosur', 'destCity': 'Kolar'};
+      final toSynthetic = {
+        'originCity': 'Bengaluru',
+        'destCity': 'Synthetic Destination'
+      };
+      final toNewDelhi = {'originCity': 'Jaipur', 'destCity': 'New Delhi'};
+      final toKgf = {'originCity': 'Bengaluru', 'destCity': 'Kolar Gold Fields (KGF)'};
+      final trips = [toKolar, toSynthetic, toNewDelhi, toKgf];
+      List<Map<String, dynamic>> kept(String words) {
+        filters.townWords.text = words;
+        return filters.apply(trips);
+      }
+
+      expect(kept('A'), isEmpty);
+      expect(kept('Ko'), [toKolar, toKgf]);
+      expect(kept('dest'), [toSynthetic]);
+      expect(kept('  HOS '), [toKolar], reason: 'case and outer spaces do not matter');
+      expect(kept('new del'), [toNewDelhi], reason: 'several words, as typed');
+      expect(kept('delhi'), [toNewDelhi], reason: 'the second word of a town');
+      expect(kept('kgf'), [toKgf], reason: 'a word after a bracket');
+      expect(kept('elhi'), isEmpty);
+      expect(kept('a.b'), isEmpty, reason: 'typed symbols are plain letters, not patterns');
+    });
+
     test('a trip whose last leaving day is the chosen day stays; one ending the day before goes', () {
       final filters = TripFilters();
       addTearDown(filters.dispose);

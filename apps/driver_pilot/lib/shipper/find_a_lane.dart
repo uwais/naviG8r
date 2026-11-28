@@ -98,7 +98,8 @@ List<Widget> _filtered(BuildContext context, TripFilters filters,
           child: SizedBox(width: CustomerBreakpoints.sideColumn, child: bar))
     else
       bar,
-    if (count != null) ...[const SizedBox(height: NvSpace.s3), count],
+    const SizedBox(height: NvSpace.s3),
+    count,
     if (shown.isEmpty) ...[
       const SizedBox(height: NvSpace.s3),
       tripFiltersEmpty(filters),

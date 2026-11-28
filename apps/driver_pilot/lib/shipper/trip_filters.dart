@@ -1,7 +1,7 @@
 // Search and filters over the trips Book a trip already has: All trips, and the results of Search by route.
 // Neither list is paged, so filtering here sees every trip the server sent. Nothing here ranks a trip: each
-// list keeps its own order, and the chips come from the trips themselves, carriers A to Z and sizes small to
-// large.
+// list keeps its own order, and the carrier and size choices come from the trips themselves, carriers A to Z
+// and sizes small to large.
 import "package:flutter/material.dart";
 
 import "../ui/format.dart";
@@ -9,9 +9,24 @@ import "../ui/nv_button.dart";
 import "../ui/nv_choice.dart";
 import "../ui/nv_field.dart";
 import "../ui/nv_list_card.dart";
+import "../ui/nv_sheet.dart";
 import "../ui/tokens.dart";
 
 const _indiaOffset = Duration(hours: 5, minutes: 30);
+
+/// Owner's call (hand test, November 2026): up to this many carriers show as chips; more show one button that
+/// opens a searchable list, so 20 or 30 carriers do not push the trips far down the screen.
+const _mostCarrierChips = 5;
+
+/// Whether [typed] starts a word in [name], case aside: "Ko" finds Kolar and "delhi" New Delhi, but "a" does
+/// not find every town with an a inside. Several typed words match as typed, so "new del" finds New Delhi.
+bool _startsAWord(String name, String typed) {
+  final words = typed.trim();
+  if (words.isEmpty) return true;
+  return RegExp("(^|[^\\p{L}\\p{M}\\p{N}])${RegExp.escape(words)}",
+          caseSensitive: false, unicode: true)
+      .hasMatch(name);
+}
 
 const _truckSizes = [
   NvChoice<String?>("SMALL", "Small"),
@@ -111,9 +126,9 @@ class TripFilters extends ChangeNotifier {
   bool _keeps(Map<String, dynamic> trip) {
     final words = _words;
     if (words.isNotEmpty) {
-      final from = trip["originCity"]?.toString().toLowerCase() ?? "";
-      final to = trip["destCity"]?.toString().toLowerCase() ?? "";
-      if (!from.contains(words) && !to.contains(words)) return false;
+      final from = trip["originCity"]?.toString() ?? "";
+      final to = trip["destCity"]?.toString() ?? "";
+      if (!_startsAWord(from, words) && !_startsAWord(to, words)) return false;
     }
     final day = _leavesOnOrAfter;
     if (day != null) {
@@ -150,8 +165,8 @@ class TripFilters extends ChangeNotifier {
   }
 }
 
-/// The search box, the day, and the carrier and truck size chips, over [trips]: the list the screen loaded,
-/// before any filter, so a chip does not vanish once chosen.
+/// The search box, the day, the carrier, and the truck size chips, over [trips]: the list the screen loaded,
+/// before any filter, so a choice does not vanish once chosen.
 class TripFilterBar extends StatelessWidget {
   const TripFilterBar({required this.filters, required this.trips, super.key});
   final TripFilters filters;
@@ -170,6 +185,17 @@ class TripFilterBar extends StatelessWidget {
     if (picked == null) return;
     filters.leavesOnOrAfter =
         DateTime.utc(picked.year, picked.month, picked.day);
+  }
+
+  Future<void> _chooseCarrier(
+      BuildContext context, List<String> carriers) async {
+    // A record, so picking Any carrier (null) differs from closing the list (no record).
+    final picked = await showNvSheet<(String?,)>(
+        context: context,
+        builder: (_) =>
+            _CarrierList(carriers: carriers, chosen: filters.carrier));
+    if (picked == null) return;
+    filters.carrier = picked.$1;
   }
 
   @override
@@ -210,8 +236,20 @@ class TripFilterBar extends StatelessWidget {
           onPressed: () => _chooseDay(context),
           fullWidth: true,
         ),
+        if (carriers.length > _mostCarrierChips) ...[
+          const SizedBox(height: NvSpace.s3),
+          NvButton(
+            label: "Carrier: ${filters.carrier ?? "Any"}",
+            semanticsLabel: filters.carrier == null
+                ? "Carrier: any. Choose a carrier"
+                : "Carrier: ${filters.carrier}. Change the carrier",
+            kind: NvButtonKind.secondary,
+            onPressed: () => _chooseCarrier(context, carriers),
+            fullWidth: true,
+          ),
+        ]
         // One choice is no choice, so a row shows only when the trips differ.
-        if (carriers.length > 1) ...[
+        else if (carriers.length > 1) ...[
           const SizedBox(height: NvSpace.s3),
           NvChoiceChips<String?>(
             label: "Carrier",
@@ -244,15 +282,105 @@ class TripFilterBar extends StatelessWidget {
   }
 }
 
-/// "Showing 2 of 5 trips.", only while a filter is on.
-Widget? tripFilterCount(TripFilters filters, int shown, int all) =>
-    filters.anyOn
-        ? Semantics(
-            liveRegion: true,
-            child: Text(
-                "Showing $shown of $all ${all == 1 ? "trip" : "trips"}.",
-                style: NvText.caption))
-        : null;
+/// How many trips the list holds: "5 trips." before any filter, "Showing 2 of 5 trips." once one is on.
+Widget tripFilterCount(TripFilters filters, int shown, int all) {
+  final trips = all == 1 ? "trip" : "trips";
+  return Semantics(
+      liveRegion: true,
+      child: Text(
+          filters.anyOn ? "Showing $shown of $all $trips." : "$all $trips.",
+          style: NvText.caption));
+}
+
+/// Every carrier, when there are too many for chips: a search box over a list that scrolls inside the sheet.
+/// One tap picks a carrier and closes the list; Any carrier stays on top, so the filter can always be cleared.
+class _CarrierList extends StatefulWidget {
+  const _CarrierList({required this.carriers, required this.chosen});
+  final List<String> carriers;
+  final String? chosen;
+
+  @override
+  State<_CarrierList> createState() => _CarrierListState();
+}
+
+class _CarrierListState extends State<_CarrierList> {
+  final _words = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _words.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matching = [
+      for (final name in widget.carriers)
+        if (_startsAWord(name, _words.text)) name
+    ];
+    // NvChoiceRows drops a null choice, so Any carrier is the empty name here and becomes null on the way out.
+    void pick(String name) =>
+        Navigator.of(context).pop<(String?,)>((name.isEmpty ? null : name,));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(NvSpace.gutter, 0, NvSpace.gutter,
+          NvSpace.s6 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            namesRoute: true,
+            child: Text("Which carrier?",
+                style: NvText.heading.copyWith(fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(height: NvSpace.s3),
+          NvField(
+            label: "Search carriers",
+            controller: _words,
+            textCapitalization: TextCapitalization.words,
+          ),
+          const SizedBox(height: NvSpace.s2),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                NvChoiceRows<String>(
+                  options: [
+                    const NvChoice("", "Any carrier"),
+                    for (final name in matching) NvChoice(name, name),
+                  ],
+                  selected: widget.chosen ?? "",
+                  onChanged: pick,
+                ),
+                if (matching.isEmpty) ...[
+                  const SizedBox(height: NvSpace.s3),
+                  Semantics(
+                      liveRegion: true,
+                      child: const Text("No carriers match. Try other words.",
+                          style: NvText.body)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: NvSpace.s3),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(NvSpace.targetMin)),
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text("Cancel", textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Nothing is left once the filters are on: say what to change. Clear all filters sits just above, in the bar.
 Widget tripFiltersEmpty(TripFilters filters) => Semantics(
