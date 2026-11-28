@@ -383,6 +383,38 @@ void main() {
           reason: 'the board still shows');
     });
 
+    for (final (refusal, message) in [
+      (
+        'carrier_compliance_required',
+        'NaviG8r must approve your company before you can see the Load Board.'
+      ),
+      ('forbidden', 'Only owners and dispatchers can see the Load Board.'),
+    ]) {
+      testWidgets(
+          'a board refused with $refusal shows no Load alerts switch: no alerts would arrive',
+          (tester) async {
+        signIn(ownerServer(),
+            loadBoard: () => jsonResponse({'error': refusal}, 409));
+        await app.mountCarrierApp(tester, '/driver/load-board',
+            size: const Size(360, 2000));
+        expect(find.text(message), findsOneWidget);
+        expect(find.text('Load alerts'), findsNothing);
+        expect(find.text('Tell me when a shipper posts a load.'), findsNothing);
+        expect(find.byType(Switch), findsNothing);
+      });
+    }
+
+    testWidgets('a board that could not load keeps the Load alerts switch',
+        (tester) async {
+      signIn(ownerServer(),
+          loadBoard: () => jsonResponse({'error': 'unavailable'}, 503));
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 2000));
+      expect(find.text('Could not load the Load Board.'), findsOneWidget);
+      expect(find.text('Load alerts'), findsOneWidget,
+          reason: 'a passing failure says nothing about whether alerts arrive');
+    });
+
     testWidgets('a driver Profile has no Load alerts', (tester) async {
       signIn(app.CarrierServer(allowed: app.driverAllowed, subrole: 'DRIVER'));
       await app.mountCarrierApp(tester, '/driver/profile',
