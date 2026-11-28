@@ -141,17 +141,17 @@ void main() {
 
       expect(find.text('Add a trip'), findsOneWidget);
       expect(find.text('FOR A POSTED LOAD'), findsOneWidget);
-      expect(
-          find.textContaining(
-              "The shipper may book your trip, another carrier's, or none."),
-          findsOneWidget,
-          reason: 'adding a trip does not promise the load');
       expect(find.text('Bengaluru to Chennai'), findsOneWidget,
           reason: 'the towns, as words only');
       expect(
           find.textContaining(
               'NaviG8r sets the pickup and drop area from the load.'),
-          findsOneWidget);
+          findsNothing,
+          reason: 'owner, Nov 2026: the sentence is not needed');
+      expect(
+          find.textContaining(
+              "The shipper may book your trip, another carrier's, or none."),
+          findsNothing);
       expect(find.byType(LocationEndpointEditor), findsNothing,
           reason: 'no place search for a trip for a load');
       for (final title in ['From', 'To']) {
