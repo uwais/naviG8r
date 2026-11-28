@@ -1479,7 +1479,8 @@ export async function createApp(options: {
         if (!userId) return;
         const shipments = [...store.shipments.values()]
           .filter((s) => shipmentVisibleToCustomerUser(store, s, userId))
-          .map((s) => shipmentWithCarrierDisplay(store, s));
+          // So the shipper's cards can say "Not paid" as the shipment screen does.
+          .map((s) => ({ ...shipmentWithCarrierDisplay(store, s), paymentStatus: store.payments.get(s.paymentId)?.status }));
         return json(res, 200, { shipments });
       }
 
