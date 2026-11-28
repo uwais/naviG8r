@@ -27,8 +27,8 @@ Internal users needing all dashboard actions require explicit `ADMIN,OPS,FINANCE
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /v1/ops/dashboard/:section`                                | Internal, with a section-specific check; sections: carriers, organizations, users, memberships, vehicles, drivers, trips, shipments, ledger, payouts, members |
 | `POST /v1/ops/carrier-organizations`                            | OPS onboarding; body: displayName, ownerUserId, requestId; valid `X-Reason-Code` required; repeating the same requestId and input reuses the organization     |
-| `POST /v1/ops/dashboard-access`                                 | ADMIN creates/updates a registered user's roles in the acting PLATFORM org; body: userId, roles; valid reason required                                        |
-| `POST /v1/roles`                                                | Existing membership role replacement; adds last-active-admin protection                                                                                       |
+| `POST /v1/ops/dashboard-access`                                 | ADMIN creates/updates a registered user's roles in the acting PLATFORM org; body: userId, roles; valid reason required; counts toward the staff write limit  |
+| `POST /v1/roles`                                                | Existing membership role replacement; adds last-active-admin protection; on the PLATFORM org, a valid reason is required and it counts toward the staff write limit |
 | `POST /shipments/book`                                          | Existing shipper booking, plus OPS assistance using body customerOrgId and headers `X-Effective-Actor-Id`, `X-Reason-Code`                                    |
 | Existing trip, POD, compliance, financial and deactivation APIs | Reused; no legacy retired route was reopened                                                                                                                  |
 

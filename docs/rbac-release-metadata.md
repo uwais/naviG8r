@@ -65,7 +65,9 @@ Ambiguous historical ownership is not guessed from names or phone numbers.
 Role changes must be performed by an authenticated `ADMIN` principal with
 `user.role_manage`. The selected organization is sent in `X-Organization-Id`.
 The API validates compatibility, replaces the canonical assignment set, and
-writes `ROLE_ASSIGNED`/`ROLE_REMOVED` audit events.
+writes `ROLE_ASSIGNED`/`ROLE_REMOVED` audit events. A change on the `PLATFORM`
+organization also needs an `X-Reason-Code` header (for example `ROLE_CHANGE`)
+and counts toward the same staff write limit as the staff list.
 
 Example request against a synthetic or beta API:
 
