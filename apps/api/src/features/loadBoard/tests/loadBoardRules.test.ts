@@ -397,6 +397,45 @@ function withPushQueue(t: TestContext): void {
   });
 }
 
+test("a checkout order that cannot be opened keeps the ERP booking off the trip and the load on the board", async t => {
+  const fx = await loadBoardFixture(t);
+  const loadId = await postedLoadId(fx);
+  const tripId = await routeFor(fx, loadId);
+  const reservedKg = fx.f.store.anchorTrips.get(tripId)!.reservedKg;
+  const { token } = createIntegrationApiKey(fx.f.store, fx.f.shipperA.org.id);
+  const saved = { provider: process.env.PAYMENT_PROVIDER, keyId: process.env.RAZORPAY_KEY_ID, keySecret: process.env.RAZORPAY_KEY_SECRET };
+  t.after(() => {
+    if (saved.provider === undefined) delete process.env.PAYMENT_PROVIDER; else process.env.PAYMENT_PROVIDER = saved.provider;
+    if (saved.keyId === undefined) delete process.env.RAZORPAY_KEY_ID; else process.env.RAZORPAY_KEY_ID = saved.keyId;
+    if (saved.keySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET; else process.env.RAZORPAY_KEY_SECRET = saved.keySecret;
+  });
+  process.env.PAYMENT_PROVIDER = "RAZORPAY";
+  delete process.env.RAZORPAY_KEY_ID;
+  delete process.env.RAZORPAY_KEY_SECRET;
+
+  const body = loadBody();
+  const booking = {
+    externalLoadId: "ERP-ORDER-FAILED", weightKg: 400, pickupAddress: "Synthetic pickup", dropAddress: "Synthetic drop",
+    pickup: { lat: body.from.lat, lng: body.from.lng }, drop: { lat: body.to.lat, lng: body.to.lng },
+    lanePreference: "explicit", anchorTripId: tripId, idempotencyKey: "idem-order-failed",
+  };
+  const failed = await fx.f.request("/v1/integrations/loads", "POST", booking, token);
+  assert.equal(failed.status, 400);
+  assert.match(String(failed.body.error), /^(missing_razorpay_credentials|razorpay_dependency_missing)/, JSON.stringify(failed.body));
+  assert.equal([...fx.f.store.shipments.values()].some((s) => s.externalLoadId === "ERP-ORDER-FAILED"), false, "the failed attempt is not a booking");
+  assert.equal(fx.f.store.anchorTrips.get(tripId)!.reservedKg, reservedKg, "the trip's room is free again");
+  assert.deepEqual([fx.f.store.postedLoads.get(loadId)!.state, fx.f.store.postedLoads.get(loadId)!.booking], ["OPEN", undefined], "the load stays on the board");
+  assert.equal([...fx.f.store.integrationEvents.values()].some((event) => event.externalLoadId === "ERP-ORDER-FAILED"), false, "no notice of a booking that was not kept");
+  assert.equal(fx.f.store.integrationIdempotency.size, 0);
+
+  process.env.PAYMENT_PROVIDER = "MOCK";
+  const again = await fx.f.request("/v1/integrations/loads", "POST", booking, token);
+  assert.equal(again.status, 201, JSON.stringify(again.body));
+  assert.equal(again.body.created, true, "the same request can book once checkout can be opened");
+  assert.equal(fx.f.store.postedLoads.get(loadId)!.state, "BOOKED");
+  assert.equal(fx.f.store.anchorTrips.get(tripId)!.reservedKg, reservedKg + 400);
+});
+
 test("a booking from the posting company's ERP connection books the load too", async t => {
   const fx = await loadBoardFixture(t);
   const loadId = await postedLoadId(fx);
