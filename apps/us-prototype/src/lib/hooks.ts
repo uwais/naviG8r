@@ -13,7 +13,10 @@ export function useRunner() {
   const alive = useRef(true);
   const timers = useRef<number[]>([]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => () => { alive.current = false; timers.current.forEach(clearTimeout); document.body.removeAttribute('data-busy'); }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; timers.current.forEach(clearTimeout); timers.current = []; document.body.removeAttribute('data-busy'); };
+  }, []);
   const wait = useCallback((ms: number) => new Promise<void>((res, rej) => {
     const t = window.setTimeout(() => alive.current ? res() : rej(new Error('unmounted')), dur(ms));
     timers.current.push(t);

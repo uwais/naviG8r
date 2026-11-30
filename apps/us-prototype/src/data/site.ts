@@ -23,6 +23,7 @@ const FIXED: Appt[] = [
 function gen(): Appt[] {
   const r = mulberry(2027);
   const out: Appt[] = [...FIXED];
+  const used = new Set(out.map(a => a.id));
   let n = 24000;
   for (const d of DOORS) {
     let t = DAY_START + Math.floor(r() * 3) * 15;
@@ -34,7 +35,9 @@ function gen(): Appt[] {
         const end = t + len; let status: Status;
         if (end <= NOW) status = 'done'; else if (t <= NOW) status = 'ondock';
         else { const x = r(); status = x < 0.07 ? 'risk' : x < 0.1 ? 'late' : 'ontime'; }
-        const id = `A-${n++}`;
+        let id = `A-${n++}`;
+        while (used.has(id)) id = `A-${n++}`;
+        used.add(id);
         const eta = status === 'risk' ? t + 20 + Math.floor(r() * 4) * 10 : status === 'late' ? t + 45 + Math.floor(r() * 3) * 15 : t - 10 + Math.floor(r() * 3) * 5;
         out.push({ id, door: d, start: t, len, carrier, trailer: `${CODES[carrier]} ${1000 + Math.floor(r() * 8999)}`, po: String(87000 + Math.floor(r() * 2000)), client: CLIENTS[Math.floor(r() * 3)], dir: r() < 0.68 ? 'Inbound' : 'Outbound', status, eta, etaSrc: r() < 0.6 ? 'Telematics (partner feed)' : 'Dispatcher reply (SMS link)', v: r() < 0.6 ? 1 : 0 });
       }
