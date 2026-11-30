@@ -1,6 +1,13 @@
 # NaviG8r marketing site (`apps/www`)
 
-Public marketing site for **navig8r.org** (preview first; custom domain only after sign-off).
+Public marketing site for **navig8r.org**.
+
+| Path | Market | Product |
+|------|--------|---------|
+| `/` | India (default) | FTL freight marketplace |
+| `/us/` | United States | Dock-to-door orchestration + AI supply chain manager |
+
+Market routing: path is authoritative; `navig8r_market` cookie/localStorage remembers an explicit choice; first-time US visitors may be soft-sent to `/us/` (Cloudflare `CF-IPCountry` at nginx when present, otherwise client geo/timezone hint). Use `?market=in` or `?market=us` to force.
 
 ## Local
 
@@ -10,13 +17,16 @@ npm install
 npm run dev
 ```
 
+- India: http://localhost:5173/
+- US: http://localhost:5173/us/
+
 ## Build
 
 ```bash
 cd apps/www
 npm install
 npm run build
-# output: apps/www/dist
+# output: apps/www/dist  (includes public/us/*)
 ```
 
 ## Contact form
