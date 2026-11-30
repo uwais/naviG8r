@@ -1,8 +1,55 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://navig8r.org/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en-IN" href="https://navig8r.org/" />
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://navig8r.org/us/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://navig8r.org/" />
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://navig8r.org/us/" />
+    <xhtml:link rel="alternate" hreflang="en-IN" href="https://navig8r.org/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://navig8r.org/" />
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/product/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/integrations/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/record-and-trust/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/journeys/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/roadmap/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/faq/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://navig8r.org/us/demo/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>

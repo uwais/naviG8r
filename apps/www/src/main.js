@@ -533,7 +533,107 @@ function initPortalLinks() {
   });
 }
 
+function readCookie(name) {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+function writeMarketPref(market) {
+  try {
+    localStorage.setItem("navig8r_market", market);
+    document.cookie = `navig8r_market=${market};path=/;max-age=31536000;samesite=lax`;
+  } catch {
+    /* ignore */
+  }
+}
+
+function initMarketSwitcher() {
+  qsa("[data-market-pref]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const market = link.getAttribute("data-market-pref") || "in";
+      writeMarketPref(market);
+    });
+  });
+}
+
+async function detectCountryCode() {
+  try {
+    const res = await fetch("https://cloudflare.com/cdn-cgi/trace", {
+      credentials: "omit",
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const text = await res.text();
+      const match = text.match(/(?:^|\n)loc=([A-Z]{2})(?:\n|$)/);
+      if (match) return match[1];
+    }
+  } catch {
+    /* ignore network failures */
+  }
+
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (tz.startsWith("America/")) return "US";
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
+async function initMarketRouting() {
+  const path = window.location.pathname;
+  if (path !== "/" && path !== "/index.html") return;
+
+  const params = new URLSearchParams(window.location.search);
+  const forced = (params.get("market") || "").toLowerCase();
+  if (forced === "us" || forced === "in") {
+    writeMarketPref(forced);
+    if (forced === "us") {
+      window.location.replace("/us/");
+      return;
+    }
+    params.delete("market");
+    const clean = `${path}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", clean);
+    return;
+  }
+
+  let pref = "";
+  try {
+    pref = localStorage.getItem("navig8r_market") || readCookie("navig8r_market") || "";
+  } catch {
+    pref = readCookie("navig8r_market") || "";
+  }
+
+  if (pref === "us") {
+    window.location.replace("/us/");
+    return;
+  }
+  if (pref === "in") return;
+
+  if (sessionStorage.getItem("navig8r_geo_redirected") === "1") {
+    writeMarketPref("in");
+    return;
+  }
+
+  const country = await detectCountryCode();
+  if (country === "US") {
+    try {
+      sessionStorage.setItem("navig8r_geo_redirected", "1");
+    } catch {
+      /* ignore */
+    }
+    window.location.replace("/us/?from=geo");
+    return;
+  }
+
+  writeMarketPref("in");
+}
+
 async function boot() {
+  initMarketSwitcher();
+  await initMarketRouting();
+
   initHeader();
   initProductTabs();
   initHowSteps();
