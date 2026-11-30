@@ -13,10 +13,10 @@
       content="Intercity FTL marketplace, shipper portal, carrier app, and ERP integrations built for GST-registered Indian businesses."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://navig8r.org/" />
+    <meta property="og:url" content="https://navig8r.org/in/" />
     <title>NaviG8r — Freight that moves with clarity</title>
-    <link rel="alternate" hreflang="en-IN" href="https://navig8r.org/" />
-    <link rel="alternate" hreflang="en-US" href="https://navig8r.org/us/" />
+    <link rel="alternate" hreflang="en-IN" href="https://navig8r.org/in/" />
+    <link rel="alternate" hreflang="en-US" href="https://navig8r.org/" />
     <link rel="alternate" hreflang="x-default" href="https://navig8r.org/" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,8 +29,6 @@
     <script>
       (function () {
         try {
-          var path = location.pathname;
-          if (path !== "/" && path !== "/index.html") return;
           var params = new URLSearchParams(location.search);
           var forced = (params.get("market") || "").toLowerCase();
           var pref = localStorage.getItem("navig8r_market") || "";
@@ -39,7 +37,7 @@
             pref = m ? decodeURIComponent(m[1]) : "";
           }
           if (forced === "us" || (!forced && pref === "us")) {
-            location.replace("/us/");
+            location.replace("/");
           }
         } catch (e) {}
       })();
@@ -50,9 +48,9 @@
 
     <header class="site-header" data-header>
       <div class="shell header-inner">
-        <a class="brand" href="#top" aria-label="NaviG8r home">
+        <a class="brand" href="/in/" aria-label="NaviG8r India home">
           <span class="brand-mark" aria-hidden="true"></span>
-          <span class="brand-name">NaviG8r</span>
+          <span class="brand-name">NaviG8r</span><span class="brand-region">IN</span>
         </a>
         <nav class="nav" data-nav aria-label="Primary">
           <a href="#products">Products</a>
@@ -60,7 +58,7 @@
           <a href="#how">How it works</a>
           <a href="#audience">Who it’s for</a>
           <a href="#contact" class="nav-cta">Contact</a>
-          <a class="market-switch" href="/us/" data-market-pref="us" title="NaviG8r United States">US</a>
+          <a class="market-switch" href="/" data-market-pref="us" title="NaviG8r United States">US</a>
         </nav>
         <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav">
           <span class="sr-only">Menu</span>
@@ -73,7 +71,7 @@
         <a href="#how">How it works</a>
         <a href="#audience">Who it’s for</a>
         <a href="#contact">Contact</a>
-        <a href="/us/" data-market-pref="us">United States</a>
+        <a href="/" data-market-pref="us">United States</a>
       </div>
     </header>
 
@@ -424,7 +422,7 @@
           >
             <input type="hidden" name="_subject" value="NaviG8r.org contact request" />
             <input type="hidden" name="_template" value="table" />
-            <input type="hidden" name="_next" data-form-next value="https://navig8r.org/?sent=1#contact" />
+            <input type="hidden" name="_next" data-form-next value="https://navig8r.org/in/?sent=1#contact" />
             <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true" />
 
             <label>
@@ -478,7 +476,7 @@
           <a href="mailto:hello@navig8r.org">hello@navig8r.org</a>
           <a href="#products">Products</a>
           <a href="#contact">Contact</a>
-          <a href="/us/" data-market-pref="us">United States</a>
+          <a href="/" data-market-pref="us">United States</a>
         </div>
         <p class="footer-copy">© <span data-year></span> NaviG8r. All rights reserved.</p>
       </div>

@@ -556,54 +556,20 @@ function initMarketSwitcher() {
   });
 }
 
-function timezoneCountryHint() {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    if (tz.startsWith("America/")) return "US";
-  } catch {
-    /* ignore */
-  }
-  return "";
-}
-
-async function detectCountryCode() {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1200);
-  try {
-    const res = await fetch("https://cloudflare.com/cdn-cgi/trace", {
-      credentials: "omit",
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    if (res.ok) {
-      const text = await res.text();
-      const match = text.match(/(?:^|\n)loc=([A-Z]{2})(?:\n|$)/);
-      if (match) return match[1];
-    }
-  } catch {
-    /* ignore network / abort */
-  } finally {
-    clearTimeout(timer);
-  }
-  return timezoneCountryHint();
-}
-
-function applyForcedOrStoredMarket() {
-  const path = window.location.pathname;
-  if (path !== "/" && path !== "/index.html") return false;
-
+function initIndiaMarketRouting() {
+  // This bundle only loads on /in/ (India marketplace).
   const params = new URLSearchParams(window.location.search);
   const forced = (params.get("market") || "").toLowerCase();
-  if (forced === "us" || forced === "in") {
-    writeMarketPref(forced);
-    if (forced === "us") {
-      window.location.replace("/us/");
-      return true;
-    }
+  if (forced === "us") {
+    writeMarketPref("us");
+    window.location.replace("/");
+    return;
+  }
+  if (forced === "in") {
+    writeMarketPref("in");
     params.delete("market");
-    const clean = `${path}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
+    const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
     window.history.replaceState({}, "", clean);
-    return false;
   }
 
   let pref = "";
@@ -612,55 +578,22 @@ function applyForcedOrStoredMarket() {
   } catch {
     pref = readCookie("navig8r_market") || "";
   }
-
   if (pref === "us") {
-    window.location.replace("/us/");
-    return true;
-  }
-  return false;
-}
-
-function initMarketRouting() {
-  if (applyForcedOrStoredMarket()) return;
-
-  const path = window.location.pathname;
-  if (path !== "/" && path !== "/index.html") return;
-
-  let pref = "";
-  try {
-    pref = localStorage.getItem("navig8r_market") || readCookie("navig8r_market") || "";
-  } catch {
-    pref = readCookie("navig8r_market") || "";
-  }
-  if (pref === "in") return;
-
-  try {
-    if (sessionStorage.getItem("navig8r_geo_redirected") === "1") {
-      writeMarketPref("in");
-      return;
-    }
-  } catch {
-    /* ignore */
+    window.location.replace("/");
+    return;
   }
 
-  // Soft geo redirect in the background — never block UI boot.
-  detectCountryCode().then((country) => {
-    if (country !== "US") {
-      writeMarketPref("in");
-      return;
-    }
-    try {
-      sessionStorage.setItem("navig8r_geo_redirected", "1");
-    } catch {
-      /* ignore */
-    }
-    window.location.replace("/us/?from=geo");
-  });
+  writeMarketPref("in");
+  if (params.has("from")) {
+    params.delete("from");
+    const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", clean);
+  }
 }
 
 async function boot() {
   initMarketSwitcher();
-  initMarketRouting();
+  initIndiaMarketRouting();
 
   initHeader();
   initProductTabs();
