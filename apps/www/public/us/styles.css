@@ -341,7 +341,10 @@ code,.mono-list{font-family:var(--mono)}
 .demo-mail a,.demo-form a,.inline-link{color:var(--teal);font-weight:600}
 .site-footer a[href^="mailto"]{color:#9FE8DF}
 
-/* Market switcher (India ↔ US) */
-.market-switch{color:var(--nav-text)!important;font-size:.88rem;font-weight:600;text-decoration:none;padding:6px 10px;border:1px solid rgba(255,255,255,.18);border-radius:999px}
+/* Market switcher (India ↔ US) — keep light on dark nav (desktop + mobile drawer) */
+.market-switch{color:var(--nav-text)!important;font-size:.88rem;font-weight:600;text-decoration:none;padding:6px 10px;border:1px solid rgba(255,255,255,.18);border-radius:999px;align-self:flex-start}
 .market-switch:hover{color:#fff!important;border-color:rgba(255,255,255,.4)}
-@media (max-width:1099px){.market-switch{color:var(--ink)!important;border-color:var(--border)}}
+@media (max-width:1099px){
+  .site-nav .market-switch{color:#D5DEE8!important;border-color:rgba(255,255,255,.22);margin:10px 0 0}
+  .site-nav .market-switch:hover{color:#fff!important}
+}
