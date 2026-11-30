@@ -13,6 +13,8 @@ A good share link opens journey 1: `/?demo=1&reset=1#/j/1`.
 
 ## Local
 
+This app is excluded from the root npm workspaces (`!apps/us-prototype`) so `npm ci` here uses this directory's lockfile. The monorepo root still installs `apps/api` and `apps/www` only.
+
 ```bash
 cd apps/us-prototype
 npm ci
