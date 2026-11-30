@@ -29,3 +29,6 @@ apps/driver_pilot/**/*.keystore
 
 # Marketing site build
 apps/www/dist/
+
+# US prototype build
+apps/us-prototype/dist/
