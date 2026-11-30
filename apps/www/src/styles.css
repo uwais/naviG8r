@@ -143,6 +143,18 @@ textarea {
   color: var(--ink);
 }
 
+.brand-region {
+  margin-left: 0.4rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid rgba(11, 42, 58, 0.18);
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--slate);
+}
+
 .nav {
   display: none;
   align-items: center;

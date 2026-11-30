@@ -93,23 +93,112 @@ document.documentElement.classList.remove('no-js');
 })();
 
 (function () {
-  try {
-    localStorage.setItem('navig8r_market', 'us');
-    document.cookie = 'navig8r_market=us;path=/;max-age=31536000;samesite=lax';
-    var params = new URLSearchParams(window.location.search);
-    if (params.has('from')) {
-      params.delete('from');
+  function writeMarket(m) {
+    try {
+      localStorage.setItem('navig8r_market', m);
+      document.cookie = 'navig8r_market=' + m + ';path=/;max-age=31536000;samesite=lax';
+    } catch (e) {}
+  }
+
+  function readPref() {
+    try {
+      var pref = localStorage.getItem('navig8r_market') || '';
+      if (pref) return pref;
+    } catch (e) {}
+    try {
+      var m = document.cookie.match(/(?:^|; )navig8r_market=([^;]*)/);
+      return m ? decodeURIComponent(m[1]) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function stripParam(name) {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      if (!params.has(name)) return;
+      params.delete(name);
       var clean = window.location.pathname + (params.toString() ? '?' + params : '') + window.location.hash;
       window.history.replaceState({}, '', clean);
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
+
   document.querySelectorAll('[data-market-pref]').forEach(function (el) {
     el.addEventListener('click', function () {
-      var m = el.getAttribute('data-market-pref') || 'in';
-      try {
-        localStorage.setItem('navig8r_market', m);
-        document.cookie = 'navig8r_market=' + m + ';path=/;max-age=31536000;samesite=lax';
-      } catch (err) {}
+      writeMarket(el.getAttribute('data-market-pref') || 'in');
     });
+  });
+
+  var path = window.location.pathname;
+  var isApex = path === '/' || path === '/index.html';
+  var params = new URLSearchParams(window.location.search);
+  var forced = (params.get('market') || '').toLowerCase();
+
+  if (forced === 'in') {
+    writeMarket('in');
+    window.location.replace('/in/');
+    return;
+  }
+  if (forced === 'us') {
+    writeMarket('us');
+    stripParam('market');
+  }
+
+  var pref = readPref();
+  if (pref === 'in' && isApex) {
+    window.location.replace('/in/');
+    return;
+  }
+
+  // Deep US pages, or an explicit US preference: stay on US.
+  if (pref === 'us' || !isApex) {
+    writeMarket('us');
+    stripParam('from');
+    return;
+  }
+
+  // First visit on apex with no preference: soft-route India IPs to /in/, else default US.
+  if (sessionStorage.getItem('navig8r_geo_redirected') === '1') {
+    writeMarket('us');
+    stripParam('from');
+    return;
+  }
+
+  var done = false;
+  function finish(country) {
+    if (done) return;
+    done = true;
+    if (country === 'IN') {
+      try { sessionStorage.setItem('navig8r_geo_redirected', '1'); } catch (e) {}
+      window.location.replace('/in/?from=geo');
+      return;
+    }
+    writeMarket('us');
+    stripParam('from');
+  }
+
+  var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timer = setTimeout(function () {
+    if (controller) controller.abort();
+    var tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    finish(tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' ? 'IN' : '');
+  }, 1200);
+
+  fetch('https://cloudflare.com/cdn-cgi/trace', {
+    credentials: 'omit',
+    cache: 'no-store',
+    signal: controller ? controller.signal : undefined
+  }).then(function (res) {
+    return res.ok ? res.text() : '';
+  }).then(function (text) {
+    clearTimeout(timer);
+    var match = text && text.match(/(?:^|\n)loc=([A-Z]{2})(?:\n|$)/);
+    finish(match ? match[1] : '');
+  }).catch(function () {
+    clearTimeout(timer);
+    var tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    finish(tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' ? 'IN' : '');
   });
 })();
