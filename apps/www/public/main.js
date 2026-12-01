@@ -136,7 +136,7 @@ document.documentElement.classList.remove('no-js');
 
   if (forced === 'in') {
     writeMarket('in');
-    window.location.replace('/in/');
+    window.location.replace('/in/?market=in');
     return;
   }
   if (forced === 'us') {
@@ -146,7 +146,8 @@ document.documentElement.classList.remove('no-js');
 
   var pref = readPref();
   if (pref === 'in' && isApex) {
-    window.location.replace('/in/');
+    writeMarket('in');
+    window.location.replace('/in/?market=in');
     return;
   }
 
