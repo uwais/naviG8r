@@ -1,3 +1,5 @@
+import { indiaToUsHref } from "./marketRedirect.js";
+
 const CONTACT_ENDPOINT = "https://formsubmit.co/ajax/7eadc0879f93ea0c161305caca38dbf2";
 const runtimeConfig = window.__NAVI8R_CONFIG__ || {};
 const TURNSTILE_SITE_KEY = String(
@@ -560,9 +562,16 @@ function initIndiaMarketRouting() {
   // This bundle only loads on /in/ (India marketplace).
   const params = new URLSearchParams(window.location.search);
   const forced = (params.get("market") || "").toLowerCase();
-  if (forced === "us") {
+  let pref = "";
+  try {
+    pref = localStorage.getItem("navig8r_market") || readCookie("navig8r_market") || "";
+  } catch {
+    pref = readCookie("navig8r_market") || "";
+  }
+  const leaveForUs = indiaToUsHref(forced, pref);
+  if (leaveForUs) {
     writeMarketPref("us");
-    window.location.replace("/");
+    window.location.replace(leaveForUs);
     return;
   }
   if (forced === "in") {
@@ -570,17 +579,6 @@ function initIndiaMarketRouting() {
     params.delete("market");
     const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
     window.history.replaceState({}, "", clean);
-  }
-
-  let pref = "";
-  try {
-    pref = localStorage.getItem("navig8r_market") || readCookie("navig8r_market") || "";
-  } catch {
-    pref = readCookie("navig8r_market") || "";
-  }
-  if (pref === "us") {
-    window.location.replace("/");
-    return;
   }
 
   writeMarketPref("in");

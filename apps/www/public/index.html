@@ -35,7 +35,9 @@
       pref = m ? decodeURIComponent(m[1]) : "";
     }
     if (forced === "in" || (!forced && pref === "in")) {
-      location.replace("/in/");
+      localStorage.setItem("navig8r_market", "in");
+      document.cookie = "navig8r_market=in;path=/;max-age=31536000;samesite=lax";
+      location.replace("/in/?market=in");
     }
   } catch (e) {}
 })();

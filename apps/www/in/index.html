@@ -37,7 +37,9 @@
             pref = m ? decodeURIComponent(m[1]) : "";
           }
           if (forced === "us" || (!forced && pref === "us")) {
-            location.replace("/");
+            localStorage.setItem("navig8r_market", "us");
+            document.cookie = "navig8r_market=us;path=/;max-age=31536000;samesite=lax";
+            location.replace("/?market=us");
           }
         } catch (e) {}
       })();
