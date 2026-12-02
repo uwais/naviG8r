@@ -562,7 +562,7 @@ function initIndiaMarketRouting() {
   const forced = (params.get("market") || "").toLowerCase();
   if (forced === "us") {
     writeMarketPref("us");
-    window.location.replace("/");
+    window.location.replace("/?market=us");
     return;
   }
   if (forced === "in") {
@@ -579,7 +579,8 @@ function initIndiaMarketRouting() {
     pref = readCookie("navig8r_market") || "";
   }
   if (pref === "us") {
-    window.location.replace("/");
+    writeMarketPref("us");
+    window.location.replace("/?market=us");
     return;
   }
 
