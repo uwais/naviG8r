@@ -188,6 +188,45 @@ void main() {
       expect(find.text(replacedSentence), findsNothing);
     });
 
+    testWidgets(
+        'each person in the sheet shows the name and the last 4 phone digits; no phone on record shows the name only',
+        (tester) async {
+      signInAsCarrierStaff(subrole: 'OWNER', canAssign: true);
+      Object? sentBody;
+      api.dio.httpClientAdapter = MockApiAdapter((request) {
+        if (request.method == 'GET') {
+          return jsonResponse({
+            'vehicles': fleet['vehicles']!,
+            'drivers': [
+              {
+                'userId': 'driver-1',
+                'displayName': 'Synthetic Driver One',
+                'phoneLastFour': '0013'
+              },
+              {'userId': 'driver-2', 'displayName': 'Synthetic Driver Two'},
+            ],
+          });
+        }
+        sentBody = request.data;
+        return jsonResponse({'trip': trip(), 'driverBusy': false});
+      });
+      await mountCard(tester, TripAssignmentCard(trip: trip()));
+      await tester.pumpAndSettle();
+      await openSheet(tester);
+      expect(inSheet(find.text('Synthetic Driver One (ends 0013)')),
+          findsOneWidget);
+      expect(inSheet(find.text('Synthetic Driver Two')), findsOneWidget,
+          reason: 'no phone on record: the name alone, no empty brackets');
+
+      await choose(tester, 'Synthetic Driver One (ends 0013)');
+      await choose(tester, 'KA01AB1234');
+      expect(inSheet(find.text('Choose Synthetic Driver One')), findsOneWidget,
+          reason: 'the button keeps the name only');
+      await tester.tap(inSheet(find.text('Choose Synthetic Driver One')));
+      await tester.pumpAndSettle();
+      expect(sentBody, {'vehicleId': 'vehicle-1', 'driverUserId': 'driver-1'});
+    });
+
     testWidgets('the card says what it is doing while the lists load',
         (tester) async {
       signInAsCarrierStaff(subrole: 'OWNER', canAssign: true);

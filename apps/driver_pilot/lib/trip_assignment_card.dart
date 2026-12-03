@@ -277,6 +277,15 @@ class _AssignSheetState extends State<_AssignSheet> {
   String _driverName(Map<String, dynamic> driver) =>
       _text(driver['displayName']) ?? 'Driver';
 
+  /// "Synthetic Driver A (ends 0009)": the last 4 phone digits tell two people with one name apart. The server
+  /// sends only those 4; a person with no phone on record shows the name alone.
+  String _driverRowLabel(Map<String, dynamic> driver) {
+    final lastFour = _text(driver['phoneLastFour']);
+    return lastFour == null
+        ? _driverName(driver)
+        : '${_driverName(driver)} (ends $lastFour)';
+  }
+
   /// Only a driver newly chosen, other than yourself, is sent a notice (the server's rule), so the words follow
   /// the choice made.
   String _savedWordsFor(Map<String, dynamic> driver) {
@@ -381,7 +390,7 @@ class _AssignSheetState extends State<_AssignSheet> {
         NvChoiceRows<String>(
           options: [
             for (final driver in widget.drivers)
-              NvChoice(driver['userId'] as String, _driverName(driver)),
+              NvChoice(driver['userId'] as String, _driverRowLabel(driver)),
           ],
           selected: _driverUserId,
           onChanged: (value) => setState(() => _driverUserId = value),
