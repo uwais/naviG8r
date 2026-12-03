@@ -4,6 +4,7 @@ import 'package:driver_pilot/driver_flow.dart';
 import 'package:driver_pilot/driver_session.dart';
 import 'package:driver_pilot/transporter_id_section.dart';
 import 'package:driver_pilot/ui/nv_button.dart';
+import 'package:driver_pilot/ui/nv_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -150,6 +151,31 @@ void main() {
       });
       expect(find.byType(BottomSheet), findsNothing,
           reason: 'closes after saving');
+    });
+
+    testWidgets(
+        'the truck Capacity opens grouped, groups what is typed, and is saved without commas',
+        (tester) async {
+      final server = signInWith(Server(allowed: ownerAllowed));
+      await mount(tester, const DriverProfileScreen(),
+          size: const Size(800, 3000));
+      await tester.tap(find.text('KA01AB1234'));
+      await tester.pumpAndSettle();
+      final capacity = inSheet(find.descendant(
+          of: find.widgetWithText(NvField, 'Capacity'),
+          matching: find.byType(TextField)));
+      String capacityBox() =>
+          tester.widget<TextField>(capacity).controller!.text;
+      expect(capacityBox(), '1,000', reason: 'the saved 1000 kg, grouped');
+      await tester.enterText(capacity, '90000');
+      await tester.pump();
+      expect(capacityBox(), '90,000');
+      await tester.enterText(capacity, '90,000.');
+      await tester.pump();
+      expect(capacityBox(), '90,000', reason: 'a full stop is refused');
+      await tester.tap(inSheet(find.text('Save truck')));
+      await tester.pumpAndSettle();
+      expect((server.sent.single.data as Map)['vehicleCapacityKg'], 90000);
     });
 
     testWidgets(

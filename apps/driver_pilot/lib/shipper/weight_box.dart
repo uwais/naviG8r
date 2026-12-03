@@ -1,4 +1,4 @@
-// The Weight box on Search by route and on Post a load groups its digits the Indian way as they are typed
+// Every box where someone types a weight or truck capacity in kg groups its digits the Indian way as they are typed
 // (hand test, 2 Dec 2026: 900000 beside "100000 kg or less" read as the same number). Read it with
 // [typedWeightKg], never int.parse: the box holds commas.
 import "package:flutter/services.dart";

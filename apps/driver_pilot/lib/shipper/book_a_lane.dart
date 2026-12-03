@@ -120,7 +120,10 @@ class CustomerBookShipmentScreen extends StatefulWidget {
 class _CustomerBookShipmentScreenState
     extends State<CustomerBookShipmentScreen> {
   late final _weightKg =
-      TextEditingController(text: widget.searchedWeightKg?.toString() ?? "");
+      TextEditingController(text: switch (widget.searchedWeightKg) {
+        null => "",
+        final kilograms => weightBoxText(kilograms),
+      });
   late final _pickupName =
       TextEditingController(text: widget.searchedPickup?.words ?? "");
   late final _dropName =
@@ -613,6 +616,7 @@ class _CustomerBookShipmentScreenState
         controller: _weightKg,
         unit: "kg",
         keyboardType: TextInputType.number,
+        inputFormatters: const [WeightDigitGrouping()],
         help: room == null ? null : "Up to ${formatKg(room)} on this trip.",
         errorText: _weightError,
         readOnly: _booking,

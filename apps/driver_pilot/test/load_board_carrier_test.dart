@@ -232,6 +232,35 @@ void main() {
       expect(server.sent, isEmpty);
     });
 
+    testWidgets(
+        "Capacity opens with the load's weight grouped, groups what is typed, and sends it without commas",
+        (tester) async {
+      final server = office.signInWith(office.Server(allowed: office.ownerAllowed));
+      await office.mount(
+          tester,
+          DriverPublishTripScreen(
+              forLoad: LoadForTrip.fromBoard({...boardLoad(), 'weightKg': 90000})),
+          size: const Size(800, 3000));
+      await chooseTruckSize(tester);
+      final capacity = find
+          .descendant(
+              of: find.widgetWithText(Column, 'Capacity'),
+              matching: find.byType(TextField))
+          .first;
+      String capacityBox() =>
+          tester.widget<TextField>(capacity).controller!.text;
+      expect(capacityBox(), '90,000', reason: "the load's weight, filled in grouped");
+      await tester.enterText(capacity, '120000');
+      await tester.pump();
+      expect(capacityBox(), '1,20,000');
+      await tester.enterText(capacity, '1,20,000.');
+      await tester.pump();
+      expect(capacityBox(), '1,20,000', reason: 'a full stop is refused');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add trip'));
+      await tester.pumpAndSettle();
+      expect((server.sent.single.data as Map)['capacityKg'], 120000);
+    });
+
     testWidgets('a load that left the board is said in words', (tester) async {
       office.signInWith(office.Server(
           allowed: office.ownerAllowed,

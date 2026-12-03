@@ -265,6 +265,39 @@ void main() {
       expect(find.text('Enter a weight greater than 0 kg.'), findsNothing);
     });
 
+    testWidgets(
+        'the weight is grouped as it is typed, priced without commas, and a full stop does nothing',
+        (tester) async {
+      final server = await showShipperApp(tester, searchedBook,
+          initialExtra: searchedPlaces);
+      server.answer('/anchor-trips/lane-1',
+          {'trip': lane(capacityKg: 100000, reservedKg: 0)});
+      server.answers['/shipments/quote'] = priceByWeight;
+      await tester.pumpAndSettle();
+      String weightBox() =>
+          tester.widget<TextField>(field('Weight')).controller!.text;
+      await tester.enterText(field('Weight'), '90000');
+      await tester.pumpAndSettle();
+      expect(weightBox(), '90,000',
+          reason: 'Rishabh, 2 Dec: every weight box groups as it is typed');
+      expect(server.sentTo('/shipments/quote').last['weightKg'], 90000);
+      await tester.enterText(field('Weight'), '90,000.');
+      await tester.pumpAndSettle();
+      expect(weightBox(), '90,000', reason: 'a full stop is refused, so 2.5 never becomes 25');
+    });
+
+    testWidgets('a searched weight opens grouped', (tester) async {
+      final server = await showShipperApp(
+          tester, '/customer/book?anchorTripId=lane-1&weightKg=90000',
+          initialExtra: searchedPlaces);
+      server.answer('/anchor-trips/lane-1',
+          {'trip': lane(capacityKg: 100000, reservedKg: 0)});
+      server.answers['/shipments/quote'] = priceByWeight;
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field('Weight')).controller!.text, '90,000');
+      expect(server.sentTo('/shipments/quote').single['weightKg'], 90000);
+    });
+
     testWidgets('a server error never shows HTTP text, and Try again re-asks',
         (tester) async {
       final server = await showShipperApp(tester, searchedBook,
