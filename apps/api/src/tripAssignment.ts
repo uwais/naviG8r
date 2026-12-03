@@ -76,15 +76,20 @@ function phoneLastFour(phone: string | undefined): string | undefined {
   return digits.length >= 4 ? digits.slice(-4) : undefined;
 }
 
-/** The pickers' choices for the caller's own carrier: names, and the last 4 phone digits when on record. */
+/** The pickers' choices for the caller's own carrier: trucks with their capacity, names, and the last 4 phone digits, each when on record. */
 export function carrierFleet(store: Store): {
-  vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string }>;
+  vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string; capacityKg?: number }>;
   drivers: Array<{ userId: string; displayName: string; phoneLastFour?: string }>;
 } {
   const carrierId = requirePermission(store, "trip.assign").organizationId;
   const vehicles = [...store.vehicles.values()]
     .filter((vehicle) => vehicle.orgId === carrierId && isActiveEntity(vehicle))
-    .map((vehicle) => ({ id: vehicle.id, registrationNumber: vehicle.registrationNumber, vehicleClass: vehicle.vehicleClass }))
+    .map((vehicle) => ({
+      id: vehicle.id,
+      registrationNumber: vehicle.registrationNumber,
+      vehicleClass: vehicle.vehicleClass,
+      ...(Number.isFinite(vehicle.capacityKg) && vehicle.capacityKg > 0 ? { capacityKg: vehicle.capacityKg } : {}),
+    }))
     .sort((a, b) => a.registrationNumber.localeCompare(b.registrationNumber));
   const drivers = [...store.memberships.values()]
     .filter((membership) => membership.orgId === carrierId && drivesForCarrier(store, membership.userId, carrierId))
