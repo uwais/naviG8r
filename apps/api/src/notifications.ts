@@ -13,6 +13,7 @@ import type { Store } from "./store.ts";
 import type { EwayBillStartBlockReason } from "./ewayBillStartGate.ts";
 import { enqueuePushIntentForNotification } from "./features/push/push.ts";
 import { postedLoadNoticeStillTheirs } from "./features/loadBoard/loadBoardAudience.ts";
+import { carrierHearsOf, shipmentsTheCarrierWasToldOf } from "./carrierHearsOfBooking.ts";
 import type { AnchorTrip, Conversation, ConversationEscalationGrant, ConversationMessage, Notification, Shipment } from "./types.ts";
 
 const MAX_MESSAGE_LENGTH = 4000;
@@ -29,14 +30,15 @@ export class CommunicationError extends Error {
 }
 
 type WorkflowSnapshot = {
-  shipments: Map<string, { status: string; podAt?: number | null; podAcceptedAt?: number; customerOrgId?: string; carrierId: string }>;
+  shipments: Map<string, { status: string; podAt?: number | null; podAcceptedAt?: number; customerOrgId?: string; carrierId: string; carrierHearsOfIt: boolean }>;
   trips: Map<string, { status: string; startedAt?: number; completedAt?: number; carrierId: string; assignedDriverUserId?: string }>;
   payments: Map<string, { status: string; shipmentId: string; updatedAt: number }>;
 };
 
 export function workflowSnapshot(store: Store): WorkflowSnapshot {
+  const carrierWasToldOf = shipmentsTheCarrierWasToldOf(store);
   return {
-    shipments: new Map([...store.shipments].map(([id, s]) => [id, { status: s.status, podAt: s.podAtUtcMs, podAcceptedAt: s.podAcceptedAtUtcMs, customerOrgId: s.customerOrgId, carrierId: s.carrierId }])),
+    shipments: new Map([...store.shipments].map(([id, s]) => [id, { status: s.status, podAt: s.podAtUtcMs, podAcceptedAt: s.podAcceptedAtUtcMs, customerOrgId: s.customerOrgId, carrierId: s.carrierId, carrierHearsOfIt: carrierHearsOf(store, s, carrierWasToldOf.has(id)) }])),
     trips: new Map([...store.anchorTrips].map(([id, t]) => [id, { status: t.status, startedAt: t.startedAtUtcMs, completedAt: t.completedAtUtcMs, carrierId: t.carrierId, assignedDriverUserId: t.assignedDriverUserId }])),
     payments: new Map([...store.payments].map(([id, p]) => [id, { status: p.status, shipmentId: p.shipmentId, updatedAt: p.updatedAtUtcMs }])),
   };
@@ -46,22 +48,30 @@ export function captureWorkflowNotifications(store: Store, previous: WorkflowSna
   // Owner, 21 Oct 2026: "No need for their own action". The person whose request made these changes is not
   // told about them. A webhook, the payment provider or a timer has no person behind it, so all may hear.
   const actorUserId = authorizationContext.getStore()?.principal?.userId;
-  const emit = (shipment: Shipment | undefined, eventKey: string, occurredAt: number, sourceTransitionId?: string, shipperBody?: string) => {
+  // onlyTo leaves out the other side; "SHIPPER" while the carrier has not heard of the booking (carrierHearsOf).
+  const emit = (shipment: Shipment | undefined, eventKey: string, occurredAt: number, sourceTransitionId?: string, shipperBody?: string, onlyTo?: "SHIPPER" | "CARRIER") => {
     if (!shipment) return;
     getOrCreateConversation(store, shipment);
-    createNotifications(store, shipment, sourceTransitionId ?? `${eventKey}:${shipment.id}:${occurredAt}`, eventKey, occurredAt, undefined, actorUserId, shipperBody);
+    createNotifications(store, shipment, sourceTransitionId ?? `${eventKey}:${shipment.id}:${occurredAt}`, eventKey, occurredAt, undefined, actorUserId, shipperBody, onlyTo);
   };
+  const shipperOnlyUntilCarrierHeard = (shipmentId: string) => previous.shipments.get(shipmentId)?.carrierHearsOfIt === true ? undefined : "SHIPPER" as const;
   for (const [id, shipment] of store.shipments) {
     const old = previous.shipments.get(id);
-    if (!old) emit(shipment, "shipment.booked", shipment.createdAtUtcMs);
-    else if (old.status !== "BOOKED" && shipment.status === "BOOKED") emit(shipment, "shipment.carrier_accepted", shipment.acceptedAtUtcMs ?? shipment.updatedAtUtcMs);
+    const onlyTo = shipperOnlyUntilCarrierHeard(id);
+    // Both sides' "booked" notice share one event id, so a carrier told at booking under the earlier rule is not told twice.
+    const bookedEventId = `shipment.booked:${shipment.id}:${shipment.createdAtUtcMs}`;
+    if (!old) emit(shipment, "shipment.booked", shipment.createdAtUtcMs, bookedEventId, undefined, carrierHearsOf(store, shipment) ? undefined : "SHIPPER");
+    else if (onlyTo && shipment.status === "PENDING_CARRIER_ACCEPT" && carrierHearsOf(store, shipment)) {
+      emit(shipment, "shipment.booked", store.payments.get(shipment.paymentId)?.updatedAtUtcMs ?? shipment.updatedAtUtcMs, bookedEventId, undefined, "CARRIER");
+    }
+    else if (old.status !== "BOOKED" && shipment.status === "BOOKED") emit(shipment, "shipment.carrier_accepted", shipment.acceptedAtUtcMs ?? shipment.updatedAtUtcMs, undefined, undefined, onlyTo);
     else if (old.status !== "FAILED_CARRIER_REFUNDED" && shipment.status === "FAILED_CARRIER_REFUNDED") {
       if (shipment.leftBehindAtUtcMs != null) tellShipperTheTripLeft(store, shipment);
       // An unpaid booking the expiry closed (unpaidBookingExpiry.ts) was never cancelled; its payment notice tells the shipper.
-      else if (shipment.unpaidBookingExpiredAtUtcMs == null) emit(shipment, "shipment.cancelled", shipment.updatedAtUtcMs, undefined, cancelledShipperBody(store, shipment, previous.payments.get(shipment.paymentId)?.status));
+      else if (shipment.unpaidBookingExpiredAtUtcMs == null) emit(shipment, "shipment.cancelled", shipment.updatedAtUtcMs, undefined, cancelledShipperBody(store, shipment, previous.payments.get(shipment.paymentId)?.status), onlyTo);
     }
-    if ((!old?.podAt || old.podAt === 0) && shipment.podAtUtcMs) emit(shipment, "shipment.pod_submitted", shipment.podAtUtcMs);
-    if (!old?.podAcceptedAt && shipment.podAcceptedAtUtcMs) emit(shipment, "shipment.pod_accepted", shipment.podAcceptedAtUtcMs);
+    if ((!old?.podAt || old.podAt === 0) && shipment.podAtUtcMs) emit(shipment, "shipment.pod_submitted", shipment.podAtUtcMs, undefined, undefined, onlyTo);
+    if (!old?.podAcceptedAt && shipment.podAcceptedAtUtcMs) emit(shipment, "shipment.pod_accepted", shipment.podAcceptedAtUtcMs, undefined, undefined, onlyTo);
   }
   for (const [id, trip] of store.anchorTrips) {
     const old = previous.trips.get(id);
@@ -70,19 +80,22 @@ export function captureWorkflowNotifications(store: Store, previous: WorkflowSna
     // A cancelled shipment, or one the trip left without, is not on the trip, so its people hear nothing of it.
     const onTrip = (shipment: Shipment) => shipment.anchorTripId === id && shipment.status !== "FAILED_CARRIER_REFUNDED";
     if (!old.startedAt && trip.startedAtUtcMs) {
-      for (const shipment of store.shipments.values()) if (onTrip(shipment)) emit(shipment, "trip.started", trip.startedAtUtcMs);
+      for (const shipment of store.shipments.values()) if (onTrip(shipment)) emit(shipment, "trip.started", trip.startedAtUtcMs, undefined, undefined, shipperOnlyUntilCarrierHeard(shipment.id));
     }
     if (old.status !== "COMPLETED" && trip.status === "COMPLETED") {
-      for (const shipment of store.shipments.values()) if (onTrip(shipment)) emit(shipment, "trip.completed", trip.completedAtUtcMs ?? Date.now());
+      for (const shipment of store.shipments.values()) if (onTrip(shipment)) emit(shipment, "trip.completed", trip.completedAtUtcMs ?? Date.now(), undefined, undefined, shipperOnlyUntilCarrierHeard(shipment.id));
     }
   }
   for (const [id, payment] of store.payments) {
     const old = previous.payments.get(id);
+    // The payment that makes a booking ready is not a carrier notice of its own: "New shipper load" above says it.
     if (old && old.status !== payment.status) emit(
       store.shipments.get(payment.shipmentId),
       "payment.status_changed",
       payment.updatedAtUtcMs,
       `payment:${id}:${old.status}->${payment.status}:${payment.updatedAtUtcMs}`,
+      undefined,
+      shipperOnlyUntilCarrierHeard(payment.shipmentId),
     );
   }
   Object.assign(previous, workflowSnapshot(store));
@@ -208,9 +221,10 @@ function tellShipperTheTripLeft(store: Store, shipment: Shipment): void {
   notifyShipper(store, shipment, SHIPMENT_LEFT_BEHIND_EVENT, "This trip left without your shipment", body);
 }
 
-function createNotifications(store: Store, shipment: Shipment, eventId: string, eventKey: string, createdAtUtcMs: number, messageId?: string, actorUserId?: string, shipperBody?: string): void {
+function createNotifications(store: Store, shipment: Shipment, eventId: string, eventKey: string, createdAtUtcMs: number, messageId?: string, actorUserId?: string, shipperBody?: string, onlyTo?: "SHIPPER" | "CARRIER"): void {
   const conversationId = shipment.id;
   for (const recipient of notificationRecipients(store, shipment, eventKey, actorUserId)) {
+    if (onlyTo && recipient.role !== onlyTo) continue;
     const duplicate = [...store.notifications.values()].some(n => n.eventId === eventId && n.recipientUserId === recipient.userId && n.recipientOrgId === recipient.orgId);
     if (duplicate) continue;
     const notification: Notification = {
@@ -767,7 +781,8 @@ export function sendConversationMessage(store: Store, shipmentId: string, input:
   const message: ConversationMessage = { id: randomUUID(), conversationId: conversation.id, sequence, senderUserId: principal.userId, senderOrgId: principal.organizationId, ...(senderRoleLabel ? { senderRoleLabel } : {}), body, clientRequestId: requestId, createdAtUtcMs: now };
   store.conversationMessages.set(message.id, message);
   store.conversations.set(conversation.id, { ...conversation, updatedAtUtcMs: now });
-  createNotifications(store, shipment, message.id, "conversation.message", now, message.id);
+  const carrierHearsOfIt = carrierHearsOf(store, shipment, shipmentsTheCarrierWasToldOf(store).has(shipment.id));
+  createNotifications(store, shipment, message.id, "conversation.message", now, message.id, undefined, undefined, carrierHearsOfIt ? undefined : "SHIPPER");
   return { message, created: true };
 }
 

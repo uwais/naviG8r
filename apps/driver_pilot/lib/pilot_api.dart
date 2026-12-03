@@ -271,9 +271,9 @@ String formatApiError(Object e) {
       "anchor_trip_leave_window_ended":
           "The last day this trip can leave has passed. Choose another trip.",
       "address_too_long": "That address is too long. Shorten it.",
+      // A driver can meet these two, so they say nothing about payment.
       "checkout_not_completed_for_accept":
-          "The shipper has not finished paying for this booking yet. You can accept it once they do.",
-      // A driver can meet this one, so it says nothing about payment.
+          "The shipper has not finished this booking yet. You can accept it once they do.",
       "checkout_not_completed_for_pod":
           "This booking is not ready for delivery yet. Ask your office.",
       // Confirm delivery on a booking that is no longer BOOKED, as when it was confirmed from another phone.

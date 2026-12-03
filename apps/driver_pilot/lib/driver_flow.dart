@@ -813,11 +813,19 @@ bool _tripNamesTruck(Map<String, dynamic> booking) =>
 bool get _seesPaymentAmounts =>
     DriverSession.canSetUpPayouts && AuthorizationSession.can("payment.read");
 
+/// A waiting booking the shipper has not paid for yet (readyToAccept false). Owner, 28 Nov 2026: the office is
+/// told it waits for the payment, with no amount; a driver is told only who it waits for, never about payment.
+String get _waitingForShipperWords => DriverSession.carrierRole == "DRIVER"
+    ? "Waiting for the shipper"
+    : "Waiting for the shipper's payment";
+
 /// The status word for a booking, or null for a status the app has no word for (never the code itself).
 (String, NvStatusTone)? _bookingStatus(
     Map<String, dynamic> booking, Map<String, dynamic>? trip,
     {bool onBookingScreen = false}) {
   switch (booking["status"]) {
+    case "PENDING_CARRIER_ACCEPT" when booking["readyToAccept"] == false:
+      return (_waitingForShipperWords, NvStatusTone.info);
     case "PENDING_CARRIER_ACCEPT":
       return (
         onBookingScreen ? "Waiting for you to accept" : "Waiting for you",
@@ -944,14 +952,19 @@ _BookingGroup _bookingGroup(Map<String, dynamic> booking) {
   if (status == "PENDING_RELEASE" || status == "DELIVERED") {
     return _BookingGroup.done;
   }
-  if (status == "PENDING_CARRIER_ACCEPT") return _BookingGroup.needsYou;
+  // A booking the shipper has not paid for yet is not the office's to act on, as on Home (_officeTasks).
+  if (status == "PENDING_CARRIER_ACCEPT" && booking["readyToAccept"] != false) {
+    return _BookingGroup.needsYou;
+  }
   return _BookingGroup.active;
 }
 
 /// The "Next:" line on a card, or null when nothing is waiting. The shipper adds the truck to the
-/// e-way bill, so that card only says so (owner decision, 18 Oct 2026).
+/// e-way bill, so that card only says so (owner decision, 18 Oct 2026). An unpaid booking's status
+/// already says what it waits for, and Accept is off, so it has no "Next:" line.
 String? _bookingNextWords(Map<String, dynamic> booking) {
   if (booking["status"] == "PENDING_CARRIER_ACCEPT") {
+    if (booking["readyToAccept"] == false) return null;
     return _tripNamesTruck(booking) ? "accept." : "accept and choose the truck.";
   }
   if (_truckMissingFromBill(booking)) {
@@ -1047,11 +1060,7 @@ class _DriverShipmentsScreenState extends State<DriverShipmentsScreen> {
 
   Widget _card(Map<String, dynamic> booking) {
     final trip = _tripsById[booking["anchorTripId"]];
-    // A waiting booking the shipper has not finished is not the office's to accept yet.
-    final status = booking["status"] == "PENDING_CARRIER_ACCEPT" &&
-            booking["readyToAccept"] == false
-        ? ("Waiting for the shipper", NvStatusTone.info)
-        : _bookingStatus(booking, trip);
+    final status = _bookingStatus(booking, trip);
     final pickup = townOfAddress(booking["pickupAddress"]?.toString() ?? "");
     final drop = townOfAddress(booking["dropAddress"]?.toString() ?? "");
     final leaves = _tripLeaves(trip);
@@ -2010,6 +2019,9 @@ class _DriverShipmentDetailScreenState
       cannotAcceptReason = officeAskedToCancel;
     } else if (tripAlreadyStarted(_trip)) {
       cannotAcceptReason = tripStartedAcceptSentence;
+    } else if (s["readyToAccept"] == false) {
+      // The server refuses it until the shipper finishes; a driver is not told why that is.
+      cannotAcceptReason = "Waiting for the shipper.";
     } else {
       cannotAcceptReason = null;
     }
@@ -2224,7 +2236,14 @@ class _DriverShipmentDetailScreenState
     final delivered = status == "PENDING_RELEASE" || status == "DELIVERED";
     final truck = s["assignedTruckNumber"];
     return [
-      if (pending)
+      // Until the shipper pays, accepting is not the office's turn: the step waits on the shipper.
+      if (pending && s["readyToAccept"] == false)
+        NvStep(
+            title: "Accept",
+            who: _shipperName(s),
+            state: NvStepState.waiting,
+            panel: _acceptPanel())
+      else if (pending)
         NvStep(
             title: _tripNamesTruck(s) ? "Accept" : "Accept and choose the truck",
             who: "You",
@@ -2291,8 +2310,7 @@ class _DriverShipmentDetailScreenState
     } else if (tripAlreadyStarted(_trip)) {
       cannotAcceptReason = tripStartedAcceptSentence;
     } else if (_shipment?["readyToAccept"] == false) {
-      // The shipper has not finished the booking. A dispatcher reads this, so it says nothing of payment.
-      cannotAcceptReason = "Waiting for the shipper.";
+      cannotAcceptReason = "$_waitingForShipperWords.";
     } else {
       cannotAcceptReason = null;
     }

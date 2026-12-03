@@ -628,6 +628,53 @@ void main() {
       expect(find.text('Shipment ship-7'), findsOneWidget);
     });
 
+    testWidgets('a booked load not paid yet says so, and by when',
+        (tester) async {
+      final payBy = DateTime.utc(2026, 11, 28, 10, 40);
+      final local = payBy.toLocal();
+      final clock =
+          '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+      final server = await showShipperApp(tester, '/customer/loads');
+      server.answer('/v1/posted-loads', {
+        'loads': [
+          myLoad(state: 'BOOKED', booking: {
+            'shipmentId': 'ship-7',
+            'bookedAtUtcMs': 1793000200000,
+            'notPaid': true,
+            'payByUtcMs': payBy.millisecondsSinceEpoch,
+          })
+        ]
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Not paid'), findsOneWidget);
+      expect(find.text('Booked'), findsNothing,
+          reason: 'it is not booked for good until it is paid');
+      expect(find.text('Not paid. Pay by $clock or this booking closes.'),
+          findsOneWidget);
+      expect(find.textContaining('board'), findsNothing);
+      await tapButton(tester, 'Open shipment');
+      expect(find.text('Shipment ship-7'), findsOneWidget,
+          reason: 'the shipment screen is where it is paid for');
+    });
+
+    testWidgets('a paid booked load says Booked, with no time to pay by',
+        (tester) async {
+      final server = await showShipperApp(tester, '/customer/loads');
+      server.answer('/v1/posted-loads', {
+        'loads': [
+          myLoad(state: 'BOOKED', booking: {
+            'shipmentId': 'ship-7',
+            'bookedAtUtcMs': 1793000200000,
+            'notPaid': false,
+          })
+        ]
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Booked'), findsOneWidget);
+      expect(find.text('Not paid'), findsNothing);
+      expect(find.textContaining('Pay by'), findsNothing);
+    });
+
     testWidgets('a load posted without a size shows no size line',
         (tester) async {
       final server = await showShipperApp(tester, '/customer/loads');

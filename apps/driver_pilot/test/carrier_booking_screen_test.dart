@@ -50,9 +50,9 @@ void main() {
           ),
         );
     expect(plainErrorSentence(refusal('checkout_not_completed_for_accept')),
-        'The shipper has not finished paying for this booking yet. You can accept it once they do.',
+        'The shipper has not finished this booking yet. You can accept it once they do.',
         reason:
-            'an unpaid booking shows as waiting for the office; trying again cannot work until the shipper pays');
+            'trying again cannot work until the shipper pays; a driver can meet this, so it says nothing about payment');
     expect(plainErrorSentence(refusal('checkout_not_completed_for_pod')),
         'This booking is not ready for delivery yet. Ask your office.',
         reason: 'a driver can meet this, so it says nothing about payment');

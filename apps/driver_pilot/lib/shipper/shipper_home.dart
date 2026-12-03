@@ -161,9 +161,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         task = shipmentTask;
       }
     }
-    final waiting = _shipments
-        .where((s) => s["status"] == "PENDING_CARRIER_ACCEPT")
+    // The carrier cannot accept an unpaid booking, so it is counted apart, in the shipment screen's words.
+    final waitingBookings =
+        _shipments.where((s) => s["status"] == "PENDING_CARRIER_ACCEPT");
+    final notPaid = waitingBookings
+        .where((s) => paymentNotTaken(s["paymentStatus"]?.toString()))
         .length;
+    final waiting = waitingBookings.length - notPaid;
     final accepted = _shipments.where((s) => s["status"] == "BOOKED").length;
     final showsUpdates = AuthorizationSession.can("notification.read");
     final postsLoads = AuthorizationSession.can("load.create");
@@ -191,7 +195,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   onRetry: _loadShipments),
               const SizedBox(height: NvSpace.s4),
             ],
-            if (waiting > 0 || accepted > 0 || showsUpdates) ...[
+            if (notPaid > 0 || waiting > 0 || accepted > 0 || showsUpdates) ...[
               Semantics(
                 header: true,
                 child: Text("Your shipments",
@@ -199,6 +203,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               ),
               const SizedBox(height: NvSpace.s3),
               _HomeRows(children: [
+                if (notPaid > 0)
+                  _HomeRow(
+                    leading: const NvStatusLabel("Not paid",
+                        tone: NvStatusTone.problem),
+                    title: shipmentCount(notPaid),
+                    onTap: () => context.go("/customer/shipments"),
+                  ),
                 if (waiting > 0)
                   _HomeRow(
                     leading: const NvStatusLabel("Waiting for carrier",
