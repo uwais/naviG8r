@@ -150,7 +150,7 @@ void main() {
       await tapButton(tester, 'Post a load');
       server.answer('/v1/posted-loads', {'loads': <Object>[]});
 
-      await tapButton(tester, 'Number and size');
+      await tapButton(tester, 'Per package');
       await tester.enterText(field('Number of packages'), '12');
       await tester.enterText(field('Length'), '40');
       await tester.enterText(field('Width'), '30');
@@ -205,7 +205,7 @@ void main() {
       final server = await searchWithNothingFound(tester);
       await tapButton(tester, 'Post a load');
       server.answer('/v1/posted-loads', {'loads': <Object>[]});
-      expect(find.text('Size (optional)'), findsOneWidget);
+      expect(find.text('Load size (optional)'), findsOneWidget);
       for (final label in ['Pickup town', 'Drop town', 'Weight']) {
         expect(find.widgetWithText(NvField, label), findsOneWidget,
             reason: '$label is required, so its label is plain');
@@ -220,15 +220,15 @@ void main() {
           reason: 'posted, and My loads opened');
     });
 
-    testWidgets('a chosen size kind can be cleared, and then no size is sent',
+    testWidgets('a chosen size kind can be removed, and then no size is sent',
         (tester) async {
       final server = await searchWithNothingFound(tester);
       await tapButton(tester, 'Post a load');
-      await tapButton(tester, 'Number and size');
+      await tapButton(tester, 'Per package');
       await tester.enterText(field('Number of packages'), '12');
-      await tapButton(tester, 'Clear size');
+      await tapButton(tester, 'Remove size');
       expect(find.widgetWithText(NvField, 'Number of packages'), findsNothing);
-      expect(find.text('Clear size'), findsNothing,
+      expect(find.text('Remove size'), findsNothing,
           reason: 'nothing left to clear');
       await tester.tap(find.text('Post load'));
       await tester.pumpAndSettle();
@@ -241,7 +241,7 @@ void main() {
         (tester) async {
       final server = await searchWithNothingFound(tester);
       await tapButton(tester, 'Post a load');
-      await tapButton(tester, 'Number and size');
+      await tapButton(tester, 'Per package');
       await tester.enterText(field('Number of packages'), '12');
       await tester.enterText(field('Width'), '0');
       await tester.tap(find.text('Post load'));
@@ -312,7 +312,7 @@ void main() {
       final server = await openPostALoad(tester, height: 640);
       await tester.enterText(field('Drop town'), '');
       // A longer form: package sizes, all filled in, so only the drop town is wrong.
-      await tapButton(tester, 'Number and size');
+      await tapButton(tester, 'Per package');
       for (final (label, value) in [
         ('Number of packages', '4'),
         ('Length', '40'),

@@ -531,9 +531,9 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
             _at(
               _Field.size,
               NvChoiceChips<_SizeKind>(
-                label: "Size (optional)",
+                label: "Load size (optional)",
                 options: const [
-                  NvChoice(_SizeKind.sizes, "Number and size"),
+                  NvChoice(_SizeKind.sizes, "Per package"),
                   NvChoice(_SizeKind.totalVolume, "Total volume"),
                 ],
                 selected: _sizeKind,
@@ -542,7 +542,7 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
                 trailing: _sizeKind == null
                     ? null
                     : NvButton(
-                        label: "Clear size",
+                        label: "Remove size",
                         kind: NvButtonKind.quiet,
                         onPressed: () => _chooseSizeKind(null)),
               ),
