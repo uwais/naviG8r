@@ -342,6 +342,47 @@ void main() {
       expect(postsTo(server, '/v1/posted-loads'), isEmpty);
     });
 
+    testWidgets(
+        'a weight is grouped as typed, searched without commas, and carried to Post a load grouped',
+        (tester) async {
+      String weightBox() =>
+          tester.widget<TextField>(field('Weight')).controller!.text;
+      final server = await showShipperApp(tester, '/customer/trips?tab=match');
+      server.answer('/v1/customer/eligible-anchor-trips', {'trips': []});
+      await tester.pumpAndSettle();
+      await searchPlace(tester, 'Pickup', 'Bommasandra, Bengaluru');
+      await searchPlace(tester, 'Drop', 'Guindy, Chennai');
+      await tester.enterText(field('Weight'), '90000');
+      await tester.pump();
+      expect(weightBox(), '90,000');
+      await tester.tap(find.text('Find trips'));
+      await tester.pumpAndSettle();
+      final search = server.requests.lastWhere(
+          (request) => request.uri.path == '/v1/customer/eligible-anchor-trips');
+      expect(search.uri.queryParameters['weightKg'], '90000');
+
+      await tapButton(tester, 'Post a load');
+      expect(weightBox(), '90,000', reason: 'carried over, grouped the same way');
+      server.answer('/v1/posted-loads', {'loads': <Object>[]});
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      expect(postsTo(server, '/v1/posted-loads').single['weightKg'], 90000);
+    });
+
+    testWidgets('Post a load groups its own weight and says the limit grouped',
+        (tester) async {
+      final server = await openPostALoad(tester, height: 800);
+      await tester.enterText(field('Weight'), '900000');
+      await tester.pump();
+      expect(tester.widget<TextField>(field('Weight')).controller!.text,
+          '9,00,000');
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      expect(errorAt('Weight', 'Enter a weight of 1,00,000 kg or less.'),
+          findsOneWidget);
+      expect(postsTo(server, '/v1/posted-loads'), isEmpty);
+    });
+
     testWidgets('a field the server refuses shows its error at that field',
         (tester) async {
       final server = await searchWithNothingFound(tester);

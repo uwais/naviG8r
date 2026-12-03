@@ -3,7 +3,7 @@ import "../ui/format.dart";
 
 /// The server's MAX_WEIGHT_KG: it takes no booking heavier than this.
 const maxWeightKg = 100000;
-const overMaxWeightSentence = "Enter a weight of 100000 kg or less.";
+final overMaxWeightSentence = "Enter a weight of ${formatKg(maxWeightKg)} or less.";
 
 /// The server marks a lane whose last leaving day has passed, by the date in India.
 bool laneLeaveWindowEnded(Map<String, dynamic> lane) =>

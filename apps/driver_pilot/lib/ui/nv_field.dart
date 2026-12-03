@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:flutter/services.dart" show TextInputFormatter;
 
 import "tokens.dart";
 
@@ -21,6 +22,7 @@ class NvField extends StatelessWidget {
     this.savedMessage,
     this.identifier = false,
     this.keyboardType,
+    this.inputFormatters,
     this.autofillHints,
     this.onChanged,
     this.focusNode,
@@ -63,6 +65,9 @@ class NvField extends StatelessWidget {
   /// IDs and numbers people copy (bill numbers, GSTINs) are set in the mono face.
   final bool identifier;
   final TextInputType? keyboardType;
+
+  /// Shapes what is typed as it is typed, such as digit grouping in a weight.
+  final List<TextInputFormatter>? inputFormatters;
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onChanged;
 
@@ -107,6 +112,7 @@ class NvField extends StatelessWidget {
           enabled: !disabled,
           readOnly: readOnly,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
           autofillHints: autofillHints,
           onChanged: onChanged,
           focusNode: focusNode,

@@ -6,6 +6,7 @@
 // field keys; split apart, every file would need those keys and the form's state.
 import "package:dio/dio.dart" show DioException;
 import "package:flutter/material.dart";
+import "package:flutter/services.dart" show TextInputFormatter;
 import "package:go_router/go_router.dart";
 
 import "../address_town.dart";
@@ -14,6 +15,7 @@ import "../shipper/announce.dart";
 import "../shipper/book_a_lane.dart" show SearchedPlace;
 import "../shipper/shipper_scaffold.dart";
 import "../shipper/shipper_words.dart";
+import "../shipper/weight_box.dart";
 import "../pilot_api.dart";
 import "../ui/format.dart";
 import "../ui/nv_action_bar.dart";
@@ -127,7 +129,7 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
   late final _toTown =
       TextEditingController(text: townToPost(widget.search.drop));
   late final _weightKg =
-      TextEditingController(text: "${widget.search.weightKg}");
+      TextEditingController(text: weightBoxText(widget.search.weightKg));
   final _count = TextEditingController();
   final _length = TextEditingController();
   final _width = TextEditingController();
@@ -213,7 +215,7 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
         problems[field] = "Type the $name town only, like $example.";
       }
     }
-    final weight = int.tryParse(_weightKg.text.trim()) ?? 0;
+    final weight = typedWeightKg(_weightKg.text) ?? 0;
     if (weight <= 0) {
       problems[_Field.weight] = "Enter a weight greater than 0 kg.";
     } else if (weight > maxWeightKg) {
@@ -362,7 +364,7 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
           "lat": drop.latitude,
           "lng": drop.longitude
         },
-        "weightKg": int.parse(_weightKg.text.trim()),
+        "weightKg": typedWeightKg(_weightKg.text),
         if (packages != null) "packages": packages,
         "earliestPickupDate": calendarDayText(_firstPickupDay),
         "latestPickupDate": calendarDayText(_lastPickupDay),
@@ -394,7 +396,10 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
       KeyedSubtree(key: _anchors[field], child: child);
 
   Widget _textField(_Field field, String label, TextEditingController box,
-          {String? help, String? unit, TextInputType? keyboardType}) =>
+          {String? help,
+          String? unit,
+          TextInputType? keyboardType,
+          List<TextInputFormatter>? inputFormatters}) =>
       _at(
           field,
           NvField(
@@ -403,6 +408,7 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
               help: help,
               unit: unit,
               keyboardType: keyboardType,
+              inputFormatters: inputFormatters,
               errorText: _errors[field],
               onChanged: (_) => _changed([field]),
               readOnly: _posting));
@@ -526,7 +532,9 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
             _textField(_Field.toTown, "Drop town", _toTown, help: townHelp),
             gap,
             _textField(_Field.weight, "Weight", _weightKg,
-                unit: "kg", keyboardType: TextInputType.number),
+                unit: "kg",
+                keyboardType: TextInputType.number,
+                inputFormatters: const [WeightDigitGrouping()]),
             gap,
             _at(
               _Field.size,

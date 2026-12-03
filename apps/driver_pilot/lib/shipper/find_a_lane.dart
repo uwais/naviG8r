@@ -29,6 +29,7 @@ import "search_summary.dart";
 import "announce.dart";
 import "book_a_lane.dart";
 import "trip_filters.dart";
+import "weight_box.dart";
 
 NvStatusLabel _laneStatusLabel(String status) {
   final word = tripStatusLabel(status);
@@ -371,7 +372,7 @@ class _CustomerMatchTripsTabState extends State<_CustomerMatchTripsTab> {
   Future<void> _search() async {
     // Try again stays tappable, so it checks too.
     if (_searchBlockedBy != null) return;
-    final weightKg = int.tryParse(_weightKg.text.trim()) ?? 0;
+    final weightKg = typedWeightKg(_weightKg.text) ?? 0;
     final pickupPoint = _pickupPin;
     final dropPoint = _dropPin;
     // A lane card carries the places as they were sent to Book.
@@ -575,6 +576,7 @@ class _CustomerMatchTripsTabState extends State<_CustomerMatchTripsTab> {
             controller: _weightKg,
             unit: "kg",
             keyboardType: TextInputType.number,
+            inputFormatters: const [WeightDigitGrouping()],
             errorText: _weightError),
         const SizedBox(height: NvSpace.s4),
         NvButton(

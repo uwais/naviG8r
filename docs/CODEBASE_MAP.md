@@ -110,6 +110,9 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 - **Under flutter test the shared pin drawing never finishes.** `placePinIcons()` starts once, inside one test's fake
   time, so maps in tests keep Google's fallback pins. Test the drawing with `tester.runAsync(drawPlacePinIcons)`; awaiting
   the shared one hangs the run and the per-test timeout does not stop it.
+- **The Weight boxes on Search by route and Post a load hold commas** ("1,00,000", `WeightDigitGrouping` in
+  `shipper/weight_box.dart`). Read them with `typedWeightKg`, and fill one with `weightBoxText`: `int.tryParse` on the
+  box reads "90,000" as no weight, and the shipper gets "Enter a weight greater than 0 kg." for a weight they typed.
 
 - **The data file is version 8.** `persistence.ts` reads versions 1 to 8 and always writes 8. A server built before the
   Load Board refuses a version 8 file (`unsupported_store_version`), so rolling back past this change needs the file
