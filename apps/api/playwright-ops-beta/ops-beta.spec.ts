@@ -192,7 +192,7 @@ test("ADMIN: Add staff with nothing filled in says what is missing beside each f
 });
 
 test("someone who is not NaviG8r staff stays on the sign-in screen, is told so, and can use another number", async ({ page }) => {
-  await signIn(page, phones.carrierOwner, "This number is not NaviG8r staff.");
+  await signIn(page, phones.carrierOwner, "Invalid number.");
   await expect(page.locator("#workspace")).toBeHidden();
   await expect(page.locator("#account")).toBeHidden();
   await page.getByRole("button", { name: "Use another number" }).click();

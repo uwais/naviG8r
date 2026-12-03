@@ -639,7 +639,7 @@ function showNotStaff() {
   byId('signin').hidden = false;
   const another = element('button', { class: 'btn btn-secondary btn-sm', type: 'button', text: 'Use another number' });
   another.onclick = useAnotherNumber;
-  byId('signinResult').replaceChildren(message('info', 'This number is not NaviG8r staff.'), element('div', {}, another));
+  byId('signinResult').replaceChildren(message('info', 'Invalid number.'), element('div', {}, another));
 }
 function useAnotherNumber() {
   byId('signinResult').replaceChildren();
