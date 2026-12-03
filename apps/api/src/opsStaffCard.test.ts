@@ -380,7 +380,7 @@ test("someone who is not NaviG8r staff stays on the sign-in screen with the staf
   for (const token of [f.tokens.shipperA, f.tokens.carrierA]) {
     const page = await openAs(f, token);
     assert.equal(page.byId("signin").hidden, false);
-    assert.equal(page.byId("signinResult").textContent, "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.Use another number");
+    assert.equal(page.byId("signinResult").textContent, "This number is not NaviG8r staff.Use another number");
     assert.equal(page.byId("workspace").hidden, true, "no staff page, tabs or cards");
     assert.equal(page.byId("account").hidden, true, "no name, roles or organization picker");
     assert.deepEqual(page.requests.map(request => request.path).filter(path => path !== "/v1/auth/me"), [], "no lists are asked for");
@@ -392,7 +392,7 @@ test("a NaviG8r staff member with no role is told they lack an operator role and
   const f = await httpFixture(t);
   f.store.membershipRoles.set(`${f.ops.user.id}:${f.ops.orgId}`, []);
   const page = await openAs(f, f.tokens.ops);
-  assert.equal(page.byId("signinResult").textContent, "", "not the shippers-and-carriers line");
+  assert.equal(page.byId("signinResult").textContent, "", "not the not-staff line");
   assert.equal(page.byId("noticeText").textContent, "You're signed in, but you don't have an operator role for Synthetic platform.");
   assert.ok(page.byId("noticeHelp").textContent.includes("ask a teammate with ADMIN to add OPS or FINANCE"), page.byId("noticeHelp").textContent);
   assert.equal(page.byId("notice").hidden, false);
@@ -410,7 +410,7 @@ test("a shipper who signs in on the page is told on the sign-in screen, and Use 
   await page.settle();
   await page.click(page.byId("verify"));
   assert.equal(page.byId("signin").hidden, false);
-  assert.ok(page.byId("signinResult").textContent.startsWith("This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app."), page.byId("signinResult").textContent);
+  assert.ok(page.byId("signinResult").textContent.startsWith("This number is not NaviG8r staff."), page.byId("signinResult").textContent);
   assert.equal(page.byId("workspace").hidden, true);
   assert.equal(page.byId("account").hidden, true);
   assert.deepEqual(page.requests.map(request => request.path), ["/v1/auth/otp/start", "/v1/auth/otp/verify", "/v1/auth/me"]);

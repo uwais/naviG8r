@@ -63,8 +63,8 @@ To switch person: click **Sign out**, or use a new private window.
 
 ## D. Someone who is not NaviG8r staff (8000000004)
 
-14. **Right:** you stay on the sign-in screen, which says "This page is for NaviG8r staff. Shippers and carriers use the
-    NaviG8r app." with a **Use another number** button. No lists, tabs or Sign out are shown.
+14. **Right:** you stay on the sign-in screen, which says "This number is not NaviG8r staff." with a **Use another
+    number** button. No lists, tabs or Sign out are shown.
 
 ## E. Today's pages are untouched
 
