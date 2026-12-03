@@ -533,7 +533,68 @@ function initPortalLinks() {
   });
 }
 
+function readCookie(name) {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+function writeMarketPref(market) {
+  try {
+    localStorage.setItem("navig8r_market", market);
+    document.cookie = `navig8r_market=${market};path=/;max-age=31536000;samesite=lax`;
+  } catch {
+    /* ignore */
+  }
+}
+
+function initMarketSwitcher() {
+  qsa("[data-market-pref]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const market = link.getAttribute("data-market-pref") || "in";
+      writeMarketPref(market);
+    });
+  });
+}
+
+function initIndiaMarketRouting() {
+  // This bundle only loads on /in/ (India marketplace).
+  const params = new URLSearchParams(window.location.search);
+  const forced = (params.get("market") || "").toLowerCase();
+  if (forced === "us") {
+    writeMarketPref("us");
+    window.location.replace("/");
+    return;
+  }
+  if (forced === "in") {
+    writeMarketPref("in");
+    params.delete("market");
+    const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", clean);
+  }
+
+  let pref = "";
+  try {
+    pref = localStorage.getItem("navig8r_market") || readCookie("navig8r_market") || "";
+  } catch {
+    pref = readCookie("navig8r_market") || "";
+  }
+  if (pref === "us") {
+    window.location.replace("/");
+    return;
+  }
+
+  writeMarketPref("in");
+  if (params.has("from")) {
+    params.delete("from");
+    const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", clean);
+  }
+}
+
 async function boot() {
+  initMarketSwitcher();
+  initIndiaMarketRouting();
+
   initHeader();
   initProductTabs();
   initHowSteps();

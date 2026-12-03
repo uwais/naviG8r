@@ -1,5 +1,7 @@
 // Load Board phase 1, the carrier side (4 Nov 2026): the office's board, adding a trip for a load with today's
 // Add a trip form, and the Load alerts switch. A driver never sees any of it. Names and places are synthetic.
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:driver_pilot/driver_flow.dart';
 import 'package:driver_pilot/driver_session.dart';
@@ -35,7 +37,7 @@ LoadForTrip loadForTrip() => LoadForTrip.fromBoard(boardLoad())!;
 
 /// The carrier app on [server], recording every path it asks for; [loadBoard] answers the board.
 List<String> signIn(app.CarrierServer server,
-    {ResponseBody Function()? loadBoard}) {
+    {FutureOr<ResponseBody> Function()? loadBoard}) {
   app.signInToCarrierApp(server);
   final asked = <String>[];
   api.dio.httpClientAdapter = MockApiAdapter((request) {
@@ -94,6 +96,25 @@ void main() {
       expect(find.text('Add a trip for this load'), findsOneWidget);
     });
 
+    testWidgets('a load posted without a size shows no size line',
+        (tester) async {
+      signIn(ownerServer(answers: {
+        '/v1/load-board': {
+          'loads': [
+            {...boardLoad()}..remove('packages')
+          ]
+        }
+      }));
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 2000));
+      final words = wordsOnScreen(tester);
+      expect(words, contains('Bengaluru to Chennai'));
+      expect(words, contains('500 kg'));
+      expect(words, isNot(contains('Size')),
+          reason: 'no size line, not "Size not given"');
+      expect(find.text('Add a trip for this load'), findsOneWidget);
+    });
+
     testWidgets('a driver gets no Load Board tab, and its address sends them Home',
         (tester) async {
       final asked = signIn(app.CarrierServer(
@@ -141,17 +162,17 @@ void main() {
 
       expect(find.text('Add a trip'), findsOneWidget);
       expect(find.text('FOR A POSTED LOAD'), findsOneWidget);
-      expect(
-          find.textContaining(
-              "The shipper may book your trip, another carrier's, or none."),
-          findsOneWidget,
-          reason: 'adding a trip does not promise the load');
       expect(find.text('Bengaluru to Chennai'), findsOneWidget,
           reason: 'the towns, as words only');
       expect(
           find.textContaining(
               'NaviG8r sets the pickup and drop area from the load.'),
-          findsOneWidget);
+          findsNothing,
+          reason: 'owner, Nov 2026: the sentence is not needed');
+      expect(
+          find.textContaining(
+              "The shipper may book your trip, another carrier's, or none."),
+          findsNothing);
       expect(find.byType(LocationEndpointEditor), findsNothing,
           reason: 'no place search for a trip for a load');
       for (final title in ['From', 'To']) {
@@ -211,6 +232,35 @@ void main() {
       expect(find.text('The capacity must be at least 500 kg for this load.'),
           findsOneWidget);
       expect(server.sent, isEmpty);
+    });
+
+    testWidgets(
+        "Capacity opens with the load's weight grouped, groups what is typed, and sends it without commas",
+        (tester) async {
+      final server = office.signInWith(office.Server(allowed: office.ownerAllowed));
+      await office.mount(
+          tester,
+          DriverPublishTripScreen(
+              forLoad: LoadForTrip.fromBoard({...boardLoad(), 'weightKg': 90000})),
+          size: const Size(800, 3000));
+      await chooseTruckSize(tester);
+      final capacity = find
+          .descendant(
+              of: find.widgetWithText(Column, 'Capacity'),
+              matching: find.byType(TextField))
+          .first;
+      String capacityBox() =>
+          tester.widget<TextField>(capacity).controller!.text;
+      expect(capacityBox(), '90,000', reason: "the load's weight, filled in grouped");
+      await tester.enterText(capacity, '120000');
+      await tester.pump();
+      expect(capacityBox(), '1,20,000');
+      await tester.enterText(capacity, '1,20,000.');
+      await tester.pump();
+      expect(capacityBox(), '1,20,000', reason: 'a full stop is refused');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add trip'));
+      await tester.pumpAndSettle();
+      expect((server.sent.single.data as Map)['capacityKg'], 120000);
     });
 
     testWidgets('a load that left the board is said in words', (tester) async {
@@ -303,6 +353,133 @@ void main() {
       expect(saved.single.method, 'PATCH');
       expect(saved.single.data, {'loadAlerts': false});
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    });
+
+    testWidgets(
+        'the Load Board shows the same Load alerts switch: off on the board is off on Profile',
+        (tester) async {
+      final server = ownerServer();
+      app.signInToCarrierApp(server);
+      var alertsOn = true;
+      final saves = <Object?>[];
+      api.dio.httpClientAdapter = MockApiAdapter((request) {
+        if (request.path == '/v1/me/settings') {
+          if (request.method == 'PATCH') {
+            saves.add(request.data);
+            alertsOn = (request.data as Map)['loadAlerts'] as bool;
+          }
+          return jsonResponse({'loadAlerts': alertsOn});
+        }
+        return server.answer(request);
+      });
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 3000));
+      expect(find.text('Load alerts'), findsOneWidget);
+      expect(find.text('Tell me when a shipper posts a load.'), findsOneWidget);
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget,
+          reason: 'the board still lists its loads');
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(saves, [
+        {'loadAlerts': false}
+      ]);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.text('Profile')));
+      await tester.pumpAndSettle();
+      expect(find.text('Load alerts'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse,
+          reason: 'one setting, shown in both places');
+    });
+
+    testWidgets('the Load alerts switch on the board says when it cannot load',
+        (tester) async {
+      final server = ownerServer();
+      app.signInToCarrierApp(server);
+      api.dio.httpClientAdapter = MockApiAdapter((request) {
+        if (request.path == '/v1/me/settings') {
+          return jsonResponse({'error': 'unavailable'}, 503);
+        }
+        return server.answer(request);
+      });
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 3000));
+      expect(find.text('Could not load this setting.'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull,
+          reason: 'nothing to switch until the setting is known');
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget,
+          reason: 'the board still shows');
+    });
+
+    for (final (refusal, message) in [
+      (
+        'carrier_compliance_required',
+        'NaviG8r must approve your company before you can see the Load Board.'
+      ),
+      ('forbidden', 'Only owners and dispatchers can see the Load Board.'),
+    ]) {
+      testWidgets(
+          'a board refused with $refusal shows no Load alerts switch: no alerts would arrive',
+          (tester) async {
+        final asked = signIn(ownerServer(),
+            loadBoard: () => jsonResponse({'error': refusal}, 409));
+        await app.mountCarrierApp(tester, '/driver/load-board',
+            size: const Size(360, 2000));
+        expect(find.text(message), findsOneWidget);
+        expect(find.text('Load alerts'), findsNothing);
+        expect(find.text('Tell me when a shipper posts a load.'), findsNothing);
+        expect(find.byType(Switch), findsNothing);
+        expect(asked, isNot(contains('GET /v1/me/settings')),
+            reason: 'the switch never showed, so it never read the setting');
+      });
+    }
+
+    testWidgets('no Load alerts switch while the board is still loading',
+        (tester) async {
+      final board = Completer<ResponseBody>();
+      final asked = signIn(ownerServer(), loadBoard: () => board.future);
+      final router = await app.mountCarrierApp(tester, '/driver',
+          size: const Size(360, 2000));
+      asked.clear();
+      router.go('/driver/load-board');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(asked, contains('GET /v1/load-board'));
+      expect(find.text('Load alerts'), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+      expect(asked, isNot(contains('GET /v1/me/settings')));
+
+      board.complete(jsonResponse({
+        'loads': [boardLoad()]
+      }));
+      await tester.pumpAndSettle();
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget);
+      expect(find.text('Load alerts'), findsOneWidget,
+          reason: 'the board answered, so the office gets alerts');
+      expect(asked, contains('GET /v1/me/settings'));
+    });
+
+    testWidgets(
+        'a board that could not load shows no Load alerts switch until Try again loads it',
+        (tester) async {
+      var boardAnswers = 0;
+      signIn(ownerServer(),
+          loadBoard: () => boardAnswers++ == 0
+              ? jsonResponse({'error': 'unavailable'}, 503)
+              : jsonResponse({
+                  'loads': [boardLoad()]
+                }));
+      await app.mountCarrierApp(tester, '/driver/load-board',
+          size: const Size(360, 2000));
+      expect(find.text('Could not load the Load Board.'), findsOneWidget);
+      expect(find.text('Load alerts'), findsNothing);
+
+      await tapButton(tester, 'Try again');
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget);
+      expect(find.text('Load alerts'), findsOneWidget);
     });
 
     testWidgets('a driver Profile has no Load alerts', (tester) async {

@@ -29,6 +29,7 @@ import "location_editor.dart";
 import "maps_config.dart";
 import "pilot_api.dart";
 import "shipment_conversation.dart";
+import "shipper/weight_box.dart";
 import "plain_error_sentence.dart";
 import "pod_photo_capture.dart";
 import "pod_photo_view.dart";
@@ -324,7 +325,7 @@ class _DriverRegisterScreenState extends State<DriverRegisterScreen> {
             const SnackBar(content: Text("Enter a 10-digit mobile number.")));
         return;
       }
-      final cap = int.tryParse(_cap.text.trim()) ?? 0;
+      final cap = typedWeightKg(_cap.text) ?? 0;
       if (cap <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text("Enter a truck capacity greater than 0 kg.")));
@@ -413,6 +414,7 @@ class _DriverRegisterScreenState extends State<DriverRegisterScreen> {
           TextField(
               controller: _cap,
               keyboardType: TextInputType.number,
+              inputFormatters: const [WeightDigitGrouping()],
               decoration:
                   const InputDecoration(labelText: "Truck capacity (kg)")),
           TextField(
@@ -586,7 +588,7 @@ class _DriverFleetInviteScreenState extends State<DriverFleetInviteScreen> {
       setState(() => _error = "Choose Driver or Dispatcher.");
       return;
     }
-    final cap = int.tryParse(_cap.text.trim()) ?? 0;
+    final cap = typedWeightKg(_cap.text) ?? 0;
     if (role == "DRIVER" && _truckSize == null) {
       setState(() => _error = _chooseTruckSizeSentence);
       return;
@@ -695,6 +697,7 @@ class _DriverFleetInviteScreenState extends State<DriverFleetInviteScreen> {
             TextField(
                 controller: _cap,
                 keyboardType: TextInputType.number,
+                inputFormatters: const [WeightDigitGrouping()],
                 decoration:
                     const InputDecoration(labelText: "Truck capacity (kg)")),
           ],
@@ -3296,7 +3299,8 @@ class _TruckSheetState extends State<_TruckSheet> {
       : null;
   final _capacity = TextEditingController(text: switch (DriverSession.vehicleCapacityKg) {
     null => "",
-    final kg => kg == kg.roundToDouble() ? "${kg.round()}" : "$kg",
+    // The box takes no full stop, so a capacity saved with part of a kilogram shows the whole kilograms.
+    final kg => weightBoxText(kg.floor()),
   });
   bool _saving = false;
   String? _error;
@@ -3310,7 +3314,7 @@ class _TruckSheetState extends State<_TruckSheet> {
 
   Future<void> _save() async {
     final registration = _registration.text.trim();
-    final capacity = double.tryParse(_capacity.text.trim());
+    final capacity = typedWeightKg(_capacity.text);
     final size = _size;
     final String? problem;
     if (registration.isEmpty) {
@@ -3382,6 +3386,7 @@ class _TruckSheetState extends State<_TruckSheet> {
             controller: _capacity,
             unit: "kg",
             keyboardType: TextInputType.number,
+            inputFormatters: const [WeightDigitGrouping()],
           ),
         ],
         primaryLabel: "Save truck",
@@ -5609,7 +5614,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
           load.firstPickupDay.isBefore(today) ? today : load.firstPickupDay;
       _lastLeavingDay =
           load.lastPickupDay.isBefore(today) ? null : load.lastPickupDay;
-      _room.text = "${load.weightKgRoundedUp}";
+      _room.text = weightBoxText(load.weightKgRoundedUp);
     } else if (draft != null && draft.owner == _draftOwner) {
       // A draft kept past midnight can hold a day that has gone; the form only checks that one was chosen.
       final today = _todayInIndia();
@@ -5719,7 +5724,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
       return "Choose the last day the truck can leave.";
     }
     if (_truckSize == null) return _chooseTruckSizeSentence;
-    final room = int.tryParse(_room.text.trim()) ?? 0;
+    final room = typedWeightKg(_room.text) ?? 0;
     if (room <= 0) return "Enter the capacity in kg.";
     if (load != null && room < load.weightKg) {
       return "The capacity must be at least ${formatKg(load.weightKg)} for this load.";
@@ -5777,7 +5782,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
           "windowStart": formatIstIsoFromUtc(windowStart),
           "windowEnd": formatIstIsoFromUtc(windowEnd),
           "vehicleClass": _truckSize,
-          "capacityKg": int.parse(_room.text.trim()),
+          "capacityKg": typedWeightKg(_room.text),
         },
       );
       // Both: the screen may already be gone, having kept the draft, when the publish lands.
@@ -5916,6 +5921,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
                 controller: _room,
                 unit: "kg",
                 keyboardType: TextInputType.number,
+                inputFormatters: const [WeightDigitGrouping()],
                 help: "The weight you can carry for shippers on this trip.",
               ),
               const SizedBox(height: NvSpace.s3),

@@ -38,13 +38,13 @@ test("posting refuses pickup days outside the rules, a bad package size and a to
     assert.deepEqual([out.status, out.body.error], [400, error], JSON.stringify(extra));
   };
   await refused({ earliestPickupDate: indiaDay(-1), latestPickupDate: indiaDay(0) }, "earliest_pickup_in_the_past");
-  await refused({ earliestPickupDate: indiaDay(8), latestPickupDate: indiaDay(8) }, "earliest_pickup_too_far_ahead");
   await refused({ earliestPickupDate: indiaDay(2), latestPickupDate: indiaDay(1) }, "latest_pickup_before_earliest");
-  await refused({ earliestPickupDate: indiaDay(0), latestPickupDate: indiaDay(4) }, "pickup_window_too_long");
   await refused({ earliestPickupDate: "2026-02-30", latestPickupDate: "2026-03-01" }, "invalid_earliestPickupDate");
   await refused({ packages: { kind: "SIZES", count: 0, length: 1, width: 1, height: 1, unit: "INCHES" } }, "invalid_packages");
   await refused({ packages: { kind: "SIZES", count: 2, length: 1, width: 1, height: 1, unit: "FEET" } }, "invalid_packages");
   await refused({ packages: { kind: "TOTAL_VOLUME", volume: -1, unit: "CUBIC_METRES" } }, "invalid_packages");
+  await refused({ packages: { kind: "SIZES", count: 4 } }, "invalid_packages");
+  await refused({ packages: {} }, "invalid_packages");
   await refused({ from: { city: "", lat: 1, lng: 1 } }, "invalid_from");
   await refused({ to: { city: "Mumbai", lat: 200, lng: 1 } }, "invalid_to");
   await refused({ from: { city: "Pune call 9800000010", lat: 18.52, lng: 73.85 } }, "invalid_from");
@@ -53,11 +53,42 @@ test("posting refuses pickup days outside the rules, a bad package size and a to
   assert.equal(fx.f.store.postedLoads.size, 0, "nothing refused was kept");
 
   const edges = await fx.post(loadBody({ earliestPickupDate: indiaDay(7), latestPickupDate: indiaDay(10), packages: { kind: "TOTAL_VOLUME", volume: 12.5, unit: "CUBIC_METRES" } }));
-  assert.equal(edges.status, 201, "7 days ahead and a 3-day window are allowed");
+  assert.equal(edges.status, 201, "a volume with its unit is allowed");
   assert.deepEqual(edges.body.load.packages, { kind: "TOTAL_VOLUME", volume: 12.5, unit: "CUBIC_METRES" }, "kept as entered, with its unit");
   assert.equal(edges.body.load.state, "OPEN");
   const townNames = await fx.post(loadBody({ from: { city: "Pimpri-Chinchwad", lat: 18.62, lng: 73.8 }, to: { city: "पुणे", lat: 18.52, lng: 73.85 } }));
   assert.equal(townNames.status, 201, "a town name may have a hyphen, or be written in Devanagari");
+});
+
+test("a load may be posted for any day up to a year ahead, with a pickup window of any length (owner, Nov 2026)", async t => {
+  const fx = await loadBoardFixture(t);
+  const farAhead = await fx.post(loadBody({ earliestPickupDate: indiaDay(60), latestPickupDate: indiaDay(60) }));
+  assert.equal(farAhead.status, 201, `60 days ahead: ${JSON.stringify(farAhead.body)}`);
+  const longWindow = await fx.post(loadBody({ earliestPickupDate: indiaDay(0), latestPickupDate: indiaDay(20) }));
+  assert.equal(longWindow.status, 201, `a 20-day window: ${JSON.stringify(longWindow.body)}`);
+  const yearAhead = await fx.post(loadBody({ earliestPickupDate: indiaDay(365), latestPickupDate: indiaDay(365) }));
+  assert.equal(yearAhead.status, 201, "the last day the app's picker offers");
+  const tooFar = await fx.post(loadBody({ earliestPickupDate: indiaDay(0), latestPickupDate: indiaDay(367) }));
+  assert.deepEqual([tooFar.status, tooFar.body.error], [400, "latest_pickup_too_far_ahead"], "more than 366 days ahead");
+  assert.deepEqual([longWindow.body.load.earliestPickupDate, longWindow.body.load.latestPickupDate], [indiaDay(0), indiaDay(20)]);
+});
+
+test("size is optional: a load without one is kept with none, and carriers see no size", async t => {
+  const fx = await loadBoardFixture(t);
+  const { packages: _left, ...withoutSize } = loadBody();
+  const missing = await fx.post(withoutSize);
+  assert.equal(missing.status, 201, JSON.stringify(missing.body));
+  assert.equal("packages" in missing.body.load, false, "no size key when none was given");
+  const sentNull = await fx.post(loadBody({ packages: null }));
+  assert.equal(sentNull.status, 201, JSON.stringify(sentNull.body));
+  assert.equal(fx.f.store.postedLoads.get(sentNull.body.load.id)?.packages, undefined, "null is kept as none");
+
+  const board = await fx.board(fx.tokens.carrierB);
+  assert.equal(board.status, 200);
+  for (const load of board.body.loads) assert.equal("packages" in load, false, "the board shows no size line for it");
+  const mine = (await fx.f.request("/v1/posted-loads", "GET", undefined, fx.tokens.shipperA)).body.loads;
+  assert.equal(mine.length, 2);
+  for (const load of mine) assert.equal("packages" in load, false, "nor does My loads");
 });
 
 test("a company may have at most 10 open loads, and posting is held at 10 an hour per user", async t => {
