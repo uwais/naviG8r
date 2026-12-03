@@ -513,15 +513,16 @@ export async function createApp(options: {
   const pushRateLimiter = new FixedWindowRateLimiter();
   const consumeStaffWrite = staffWriteLimit();
   const staffRoute = staffRoutes(consumeStaffWrite);
-  /** The staff list's rules for the older routes that change platform roles: the shared write limit, then a reason. */
+  /** The staff list's rules for the older routes that change platform roles: a reason, then the shared write limit. */
   function platformRoleChangeAllowed(res: http.ServerResponse): boolean {
+    // Checked first, so a request refused for a missing reason uses up none of the shared writes.
+    requireReasonCode();
     const limit = consumeStaffWrite();
     if (!limit.allowed) {
       res.setHeader("retry-after", String(limit.retryAfterSeconds));
       json(res, 429, { error: "staff_write_rate_limited" });
       return false;
     }
-    requireReasonCode();
     return true;
   }
   const loadBoardRateLimiter = new FixedWindowRateLimiter();
@@ -817,9 +818,10 @@ export async function createApp(options: {
         const body = await readJson(req);
         const key = `${body?.userId}:${body?.orgId}`;
         const m = store.memberships.get(key), org = store.organizations.get(String(body?.orgId));
-        if (org?.kind === "PLATFORM" && !platformRoleChangeAllowed(res)) return;
         if (!m || !org || m.inactiveAtUtcMs != null || org.inactiveAtUtcMs != null) throw new AuthorizationError("not_found", 404);
         if (!Array.isArray(body.roles) || body.roles.some((r: string) => !ROLES.includes(r as never) || !compatibleRole(r, org))) throw new AuthorizationError("invalid_role", 400);
+        // Counted only once the change is known to be valid, so refused requests use up none of the shared writes.
+        if (org.kind === "PLATFORM" && !platformRoleChangeAllowed(res)) return;
         const before = store.membershipRoles.get(key) ?? legacyRoles(m, org);
         const roles = [...new Set<string>(body.roles)] as import("./rbac.ts").Role[];
         assertAdminRemains(store, m.userId, org.id, roles);

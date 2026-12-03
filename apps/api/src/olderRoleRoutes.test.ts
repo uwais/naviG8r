@@ -1,6 +1,6 @@
 // The role routes older than the staff list follow its rules: a change on the platform organization needs a reason
-// and counts toward the same staff write limit, and the older "add ops admin" route never turns a shipper or carrier
-// number into staff.
+// and counts toward the same staff write limit, and neither the older "add ops admin" route nor dashboard access turns
+// a shipper or carrier into staff.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { httpFixture } from "../test/httpFixtures.ts";
@@ -81,4 +81,36 @@ test("/v1/ops-admins adds and removes a person with no shipper or carrier accoun
   assert.equal(removed.status, 200);
   const audit = [...f.store.auditEvents.values()].find(e => e.action === "ROLE_REMOVED" && e.resourceId.startsWith(`${second.id}:`));
   assert.equal(audit?.reasonCode, "STAFF_LEFT");
+});
+
+test("/v1/ops/dashboard-access refuses a shipper's or carrier's user, like Add staff", async t => {
+  const f = await httpFixture(t);
+  for (const customer of [f.shipperA, f.carrierA]) {
+    const out = await f.request("/v1/ops/dashboard-access", "POST", { userId: customer.user.id, roles: ["OPS"] }, f.tokens.admin, roleChange);
+    assert.equal(out.status, 409);
+    assert.equal(out.body.error, "staff_number_has_customer_account");
+    assert.equal(f.store.memberships.has(`${customer.user.id}:${f.ops.orgId}`), false, "no platform membership was added");
+  }
+});
+
+test("platform role changes refused for a missing reason do not use up the staff write limit", async t => {
+  const f = await httpFixture(t);
+  const { user } = registerCustomerUser(f.store, { fullName: "Synthetic No Reason", phone: "8000000035" });
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await f.request("/v1/roles", "POST", { userId: f.ops.user.id, orgId: f.ops.orgId, roles: ["OPS"] }, f.tokens.admin)).status, 400);
+    assert.equal((await f.request("/v1/ops/dashboard-access", "POST", { userId: f.ops.user.id, roles: ["OPS"] }, f.tokens.admin)).status, 400);
+    assert.equal((await f.request("/v1/ops-admins", "POST", { phone: user.phone, countryCode: "+91" }, f.tokens.admin)).status, 400);
+  }
+  const saved = await f.request("/v1/roles", "POST", { userId: f.ops.user.id, orgId: f.ops.orgId, roles: ["OPS"] }, f.tokens.admin, roleChange);
+  assert.equal(saved.status, 200);
+});
+
+test("/v1/roles on the platform organization does not count a change refused as not found or an invalid role", async t => {
+  const f = await httpFixture(t);
+  for (let i = 0; i < 15; i++) {
+    assert.equal((await f.request("/v1/roles", "POST", { userId: "missing-user", orgId: f.ops.orgId, roles: ["OPS"] }, f.tokens.admin, roleChange)).status, 404);
+    assert.equal((await f.request("/v1/roles", "POST", { userId: f.ops.user.id, orgId: f.ops.orgId, roles: ["SHIPPER"] }, f.tokens.admin, roleChange)).status, 400);
+  }
+  const saved = await f.request("/v1/roles", "POST", { userId: f.ops.user.id, orgId: f.ops.orgId, roles: ["OPS"] }, f.tokens.admin, roleChange);
+  assert.equal(saved.status, 200);
 });

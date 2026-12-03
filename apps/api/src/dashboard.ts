@@ -16,6 +16,7 @@ import {
 } from "./rbac.ts";
 import { serializeResponse } from "./rbacResponses.ts";
 import { payoutsMode } from "./razorpayPayouts.ts";
+import { hasCustomerMembership } from "./services.ts";
 
 const select = (row: object, fields: string[]) =>
   Object.fromEntries(
@@ -323,6 +324,8 @@ export function setInternalAccess(
     membership = store.memberships.get(key);
   if (membership && !isActiveEntity(membership))
     throw new AuthorizationError("membership_inactive", 409);
+  if (!membership && hasCustomerMembership(store, userId))
+    throw new AuthorizationError("staff_number_has_customer_account", 409);
   assertAdminRemains(store, userId, org.id, roles);
   const before =
     store.membershipRoles.get(key) ??
