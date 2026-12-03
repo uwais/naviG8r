@@ -75,7 +75,8 @@ const fleet = {
     {
       'id': 'vehicle-3',
       'registrationNumber': 'KA05CD9012',
-      'vehicleClass': 'LARGE'
+      'vehicleClass': 'LARGE',
+      'capacityKg': 10000
     },
   ],
   'drivers': [
