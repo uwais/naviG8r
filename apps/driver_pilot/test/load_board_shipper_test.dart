@@ -226,10 +226,15 @@ void main() {
       await tapButton(tester, 'Post a load');
       await tapButton(tester, 'Per package');
       await tester.enterText(field('Number of packages'), '12');
+      final remove = find.ancestor(
+          of: find.text('Remove size'), matching: find.byType(OutlinedButton));
+      expect(remove, findsOneWidget,
+          reason: 'hand test, 2 Dec: it looked like loose text, so it has a border');
+      expect(tester.getSize(remove).height, greaterThanOrEqualTo(48));
       await tapButton(tester, 'Remove size');
       expect(find.widgetWithText(NvField, 'Number of packages'), findsNothing);
       expect(find.text('Remove size'), findsNothing,
-          reason: 'nothing left to clear');
+          reason: 'nothing left to remove');
       await tester.tap(find.text('Post load'));
       await tester.pumpAndSettle();
       expect(postsTo(server, '/v1/posted-loads').single.containsKey('packages'),

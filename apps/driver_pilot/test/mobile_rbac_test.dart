@@ -152,4 +152,28 @@ void main() {
     expect(find.text('Internal workspace'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'no connection: Try again is a bordered button at least 48 tall, and it loads the app',
+      (tester) async {
+    AuthorizationSession.error =
+        'Could not reach NaviG8r. Check your connection and try again.';
+    api.dio.httpClientAdapter = MockApiAdapter((request) => jsonResponse({
+          'user': AuthorizationSession.user,
+          'organizations': AuthorizationSession.organizations,
+          'principal': AuthorizationSession.principal,
+        }));
+    await tester.pumpWidget(MaterialApp(
+        theme: DriverTheme.theme(),
+        home: const OrganizationAccess(child: Text('Private shipment A'))));
+    expect(find.text('Company access'), findsOneWidget);
+    final tryAgain = find.ancestor(
+        of: find.text('Try again'), matching: find.byType(OutlinedButton));
+    expect(tryAgain, findsOneWidget,
+        reason: 'hand test, 2 Dec: it looked like loose text, so it has a border');
+    expect(tester.getSize(tryAgain).height, greaterThanOrEqualTo(48));
+    await tester.tap(tryAgain);
+    await tester.pumpAndSettle();
+    expect(find.text('Private shipment A'), findsOneWidget);
+  });
 }

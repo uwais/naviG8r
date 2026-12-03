@@ -543,7 +543,7 @@ class _PostALoadScreenState extends State<PostALoadScreen> {
                     ? null
                     : NvButton(
                         label: "Remove size",
-                        kind: NvButtonKind.quiet,
+                        kind: NvButtonKind.secondary,
                         onPressed: () => _chooseSizeKind(null)),
               ),
             ),
