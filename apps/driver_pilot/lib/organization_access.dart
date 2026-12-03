@@ -57,10 +57,12 @@ class OrganizationAccess extends StatelessWidget {
                             SelectableText(
                                 '${api.baseUrl.replaceFirst(RegExp(r"/api/?$"), "")}/ops'),
                           ],
-                          if (AuthorizationSession.error != null)
-                            const TextButton(
+                          if (AuthorizationSession.error != null) ...[
+                            const SizedBox(height: 12),
+                            const OutlinedButton(
                                 onPressed: AuthorizationSession.refresh,
                                 child: Text('Try again')),
+                          ],
                         ]),
                       )))
                     : KeyedSubtree(

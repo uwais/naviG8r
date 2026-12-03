@@ -5,6 +5,7 @@ import "package:go_router/go_router.dart";
 
 import "../authorization_session.dart";
 import "../customer_session.dart";
+import "../load_board/my_loads_row.dart";
 import "../pilot_api.dart";
 import "../notification_bell.dart";
 import "../notification_center.dart";
@@ -190,7 +191,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   onRetry: _loadShipments),
               const SizedBox(height: NvSpace.s4),
             ],
-            if (waiting > 0 || accepted > 0 || showsUpdates || postsLoads) ...[
+            if (waiting > 0 || accepted > 0 || showsUpdates) ...[
               Semantics(
                 header: true,
                 child: Text("Your shipments",
@@ -228,15 +229,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       },
                     ),
                   ),
-                if (postsLoads)
-                  _HomeRow(
-                    leading: const ExcludeSemantics(
-                        child: Icon(Icons.inventory_2_outlined,
-                            color: NvColors.slate)),
-                    title: "My loads",
-                    caption: "Loads you posted for carriers",
-                    onTap: () => context.go("/customer/loads"),
-                  ),
               ]),
               const SizedBox(height: NvSpace.s4),
             ],
@@ -248,6 +240,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               fullWidth: true,
               onPressed: () => context.go("/customer/trips"),
             ),
+            if (postsLoads) ...[
+              const SizedBox(height: NvSpace.s3),
+              const MyLoadsRow(),
+            ],
             if (CustomerSession.isOrgAdmin) ...[
               const SizedBox(height: NvSpace.s6),
               _HomeRows(children: [

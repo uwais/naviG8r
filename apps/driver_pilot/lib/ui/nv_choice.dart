@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 
+import "nv_field.dart" show NvErrorLine;
 import "tokens.dart";
 
 /// One option in NvChoiceChips or NvChoiceRows.
@@ -28,6 +29,7 @@ class NvChoiceChips<T> extends StatelessWidget {
     required this.onChanged,
     this.disabledReason,
     this.trailing,
+    this.errorText,
   }) : assert(onChanged != null || disabledReason != null,
             "a disabled choice always says why");
 
@@ -43,12 +45,16 @@ class NvChoiceChips<T> extends StatelessWidget {
   /// its own only when the chips leave no room beside the last one.
   final Widget? trailing;
 
+  /// What is wrong and how to fix it, shown under the chips as NvField shows its error.
+  final String? errorText;
+
   @override
   Widget build(BuildContext context) {
     final disabled = onChanged == null;
     return _Labelled(
       label: label,
       reason: disabled ? disabledReason : null,
+      errorText: errorText,
       child: Wrap(
         spacing: NvSpace.s2,
         runSpacing: NvSpace.s2,
@@ -166,11 +172,15 @@ class NvChoiceRows<T> extends StatelessWidget {
 
 class _Labelled extends StatelessWidget {
   const _Labelled(
-      {required this.label, required this.reason, required this.child});
+      {required this.label,
+      required this.reason,
+      required this.child,
+      this.errorText});
 
   final String? label;
   final String? reason;
   final Widget child;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +196,10 @@ class _Labelled extends StatelessWidget {
         if (reason != null) ...[
           const SizedBox(height: NvSpace.s1),
           Text(reason!, style: NvText.caption),
+        ],
+        if (errorText != null) ...[
+          const SizedBox(height: NvSpace.s1),
+          NvErrorLine(errorText!),
         ],
       ],
     );

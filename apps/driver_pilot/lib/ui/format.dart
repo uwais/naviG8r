@@ -71,9 +71,10 @@ String formatRupees(num paise) {
   return "₹$rupees.${paiseLeft.toString().padLeft(2, "0")}";
 }
 
-// Indian grouping: the last three digits together, then pairs ("1,25,000").
-String _indianGrouping(int number) {
-  final digits = number.toString();
+String _indianGrouping(int number) => indianDigitGrouping(number.toString());
+
+/// Indian grouping of a run of digits: the last three together, then pairs ("1,25,000").
+String indianDigitGrouping(String digits) {
   if (digits.length <= 3) return digits;
   var leading = digits.substring(0, digits.length - 3);
   final groups = [digits.substring(digits.length - 3)];
