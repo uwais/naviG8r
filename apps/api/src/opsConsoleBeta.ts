@@ -659,7 +659,6 @@ async function loadWorkspace() {
   principal = me.principal;
   byId('roleChips').replaceChildren(...(principal ? principal.roles : []).map(roleChip));
   const operator = !!principal && principal.internal && principal.roles.some(role => ['OPS', 'FINANCE', 'ADMIN'].includes(role));
-  if (!operator && org === staffOrganization.id) return showNotStaff();
   if (!operator) {
     const name = (me.organizations.find(organization => organization.id === org) || {}).displayName || org;
     return showNotice("You're signed in, but you don't have an operator role for " + name + '.', "This page is for the NaviG8r operations team. If you work there, ask a teammate with ADMIN to add OPS or FINANCE, or change the organization you're acting for.");

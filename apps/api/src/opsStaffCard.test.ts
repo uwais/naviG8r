@@ -377,8 +377,7 @@ test("FINANCE sees no carrier or e-way bill cards and no Staff tab, and the page
 
 test("someone who is not NaviG8r staff stays on the sign-in screen with the staff-only line and a way to use another number", async t => {
   const f = await httpFixture(t);
-  f.store.membershipRoles.set(`${f.ops.user.id}:${f.ops.orgId}`, []);
-  for (const token of [f.tokens.shipperA, f.tokens.carrierA, f.tokens.ops]) {
+  for (const token of [f.tokens.shipperA, f.tokens.carrierA]) {
     const page = await openAs(f, token);
     assert.equal(page.byId("signin").hidden, false);
     assert.equal(page.byId("signinResult").textContent, "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.Use another number");
@@ -387,6 +386,19 @@ test("someone who is not NaviG8r staff stays on the sign-in screen with the staf
     assert.deepEqual(page.requests.map(request => request.path).filter(path => path !== "/v1/auth/me"), [], "no lists are asked for");
     assert.equal(page.session.has("navig8r_access"), false, "a reload starts at sign-in");
   }
+});
+
+test("a NaviG8r staff member with no role is told they lack an operator role and who can add one, and keeps Sign out", async t => {
+  const f = await httpFixture(t);
+  f.store.membershipRoles.set(`${f.ops.user.id}:${f.ops.orgId}`, []);
+  const page = await openAs(f, f.tokens.ops);
+  assert.equal(page.byId("signinResult").textContent, "", "not the shippers-and-carriers line");
+  assert.equal(page.byId("noticeText").textContent, "You're signed in, but you don't have an operator role for Synthetic platform.");
+  assert.ok(page.byId("noticeHelp").textContent.includes("ask a teammate with ADMIN to add OPS or FINANCE"), page.byId("noticeHelp").textContent);
+  assert.equal(page.byId("notice").hidden, false);
+  assert.equal(page.byId("account").hidden, false, "Sign out stays");
+  assert.equal(page.byId("sections").hidden, true, "no tabs or cards");
+  assert.equal(page.session.has("navig8r_access"), true);
 });
 
 test("a shipper who signs in on the page is told on the sign-in screen, and Use another number starts over", async t => {
