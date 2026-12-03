@@ -1668,10 +1668,11 @@ class _DriverTodayState extends State<_DriverToday> {
       final holds = onTrip == null
           ? const <EwayBillStartHold>[]
           : ewayBillStartHolds(trip, onTrip, now: currentTime());
+      // Only the office accepts, so the driver has nothing to do here.
       status = holds.any(
               (hold) => hold.block == EwayBillStartBlock.waitingForAccept)
-          ? const NvStatusLabel("Booking waiting",
-              tone: NvStatusTone.attention)
+          ? const NvStatusLabel("Waiting for your office",
+              tone: NvStatusTone.info)
           : holds.isNotEmpty
               ? const NvStatusLabel("Waiting for e-way bill",
                   tone: NvStatusTone.attention)
@@ -2027,6 +2028,8 @@ class _DriverShipmentDetailScreenState
           disabledReason: cancelRequested ? officeAskedToCancel : null,
           forDriver: true,
           fullWidth: true),
+      "PENDING_CARRIER_ACCEPT" when cancelRequested =>
+        const Text(officeAskedToCancel, style: NvText.body),
       _ => null,
     };
     return Column(children: [
@@ -4098,7 +4101,8 @@ class _DriverActiveTripScreenState extends State<DriverActiveTripScreen> {
       "COMPLETED" => const NvStatusLabel("Done", tone: NvStatusTone.ended),
       "OPEN" || "FULL"
           when _acceptedBookings.isNotEmpty && _bookingWaitsForAccept(trip!) =>
-        const NvStatusLabel("Booking waiting", tone: NvStatusTone.attention),
+        // Only the office accepts, so the driver has nothing to do here.
+        const NvStatusLabel("Waiting for your office", tone: NvStatusTone.info),
       "OPEN" || "FULL"
           when _acceptedBookings.isNotEmpty &&
               _ewayBillStartHolds(trip!).isNotEmpty =>

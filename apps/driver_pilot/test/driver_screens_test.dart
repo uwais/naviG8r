@@ -363,7 +363,7 @@ void main() {
       expect(find.text('Call your office.'), findsOneWidget);
       expect(find.text('Waiting for your office to accept a booking.'),
           findsOneWidget);
-      expect(find.text('Booking waiting'), findsOneWidget,
+      expect(find.text('Waiting for your office'), findsOneWidget,
           reason: 'the status label agrees with the held Start');
       expect(find.text('Ready to start'), findsNothing);
       expect(find.textContaining('Remind'), findsNothing);

@@ -65,6 +65,9 @@ void main() {
         size: const Size(800, 3000));
     expect(find.textContaining('Accept'), findsNothing);
     expect(find.textContaining('Withdraw'), findsNothing);
+    expect(find.text(_officeAsked), findsOneWidget,
+        reason: 'the driver is told why the trip is held');
+    expect(find.byType(FilledButton), findsNothing);
     expect(server.sent, isEmpty);
   });
 }

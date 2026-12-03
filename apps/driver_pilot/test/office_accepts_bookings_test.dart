@@ -1,5 +1,6 @@
 // Owner decision, 3 Dec 2026: only the carrier office accepts a booking. A driver on the trip reads that a paid
 // booking waits for their office, with no Accept button and no accept task; the office still accepts.
+import 'package:driver_pilot/ui/nv_status_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,6 +71,38 @@ void main() {
       expect(find.text('Waiting for you'), findsNothing);
       expect(find.textContaining('Accept'), findsNothing);
     });
+
+    // An accepted booking beside the paid one, so Home and the trip header show the trip's status.
+    for (final (screen, path, labels) in [
+      ('Home', '/driver', 1),
+      ('the trip header', '/driver/trip/trip-a/active', 2),
+    ]) {
+      testWidgets(
+          '$screen reads Waiting for your office, as information, not Booking waiting',
+          (tester) async {
+        signInToCarrierApp(CarrierServer(
+          allowed: driverAllowed,
+          subrole: 'DRIVER',
+          trips: [carrierTrip('trip-a')],
+          bookings: [
+            carrierBooking('trip-a', 'booked',
+                shipper: 'Lakshmi Foods', drop: 'Guindy, Chennai'),
+            _paidWaiting(),
+          ],
+        ));
+        await mountCarrierApp(tester, path, size: const Size(800, 3000));
+        expect(find.text('Booking waiting'), findsNothing,
+            reason: 'the driver cannot act on it');
+        final waiting = tester.widgetList<NvStatusLabel>(find.byWidgetPredicate(
+            (widget) =>
+                widget is NvStatusLabel &&
+                widget.word == 'Waiting for your office'));
+        expect(waiting, hasLength(labels),
+            reason: 'on the trip screen its stop says so too');
+        expect(waiting.map((label) => label.tone),
+            everyElement(NvStatusTone.info));
+      });
+    }
 
     testWidgets('Home has no accept task', (tester) async {
       _signIn('DRIVER', driverAllowed);
