@@ -274,7 +274,7 @@ class TripFilterBar extends StatelessWidget {
           const SizedBox(height: NvSpace.s3),
           NvButton(
               label: "Clear all filters",
-              kind: NvButtonKind.quiet,
+              kind: NvButtonKind.secondary,
               onPressed: filters.clearAll),
         ],
       ],

@@ -88,6 +88,22 @@ void main() {
       expect(find.text('3 trips.'), findsOneWidget);
     });
 
+    testWidgets(
+        'Clear all filters looks like a button: outlined, with a border, 48 dp tall (hand test, Dec 2026)',
+        (tester) async {
+      await _openBrowse(tester);
+      await tester.enterText(_search(), 'Mys');
+      await tester.pumpAndSettle();
+      final clear = find.widgetWithText(OutlinedButton, 'Clear all filters');
+      expect(clear, findsOneWidget,
+          reason: 'floating text did not read as something to tap');
+      final border = tester.widget<OutlinedButton>(clear).style!.side!.resolve({})!;
+      expect(border.style, BorderStyle.solid);
+      expect(border.width, greaterThan(0));
+      expect(tester.getSize(clear).height,
+          greaterThanOrEqualTo(NvSpace.targetMin));
+    });
+
     testWidgets('one trip reads "1 trip."', (tester) async {
       final server = await showShipperApp(tester, '/customer/trips');
       server.answer('/anchor-trips', {
@@ -433,6 +449,8 @@ void main() {
       await openCarrierList(tester);
       final cancel =
           find.descendant(of: sheet(), matching: find.text('Cancel'));
+      expect(find.widgetWithText(OutlinedButton, 'Cancel'), findsOneWidget,
+          reason: 'Cancel is outlined, not floating text');
       await tester.ensureVisible(cancel);
       await tester.pumpAndSettle();
       await tester.tap(cancel);
