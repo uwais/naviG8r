@@ -11,8 +11,9 @@ import { staffCountryOptions } from "./staffSignIn.ts";
 const staffReasons = [["NEW_STAFF", "New staff"], ["ROLE_CHANGE", "Role change"], ["STAFF_LEFT", "Left NaviG8r"]] as const;
 const reasonOptions = '<option value="">Choose a reason</option>' + staffReasons.map(([code, words]) => `<option value="${code}">${words}</option>`).join("");
 
+// The error sits beside its box on a wide screen and under it on a phone (.field-row in the stylesheet).
 const field = (id: string, label: string, control: string) =>
-  `<label class="stack"><span class="field-label">${label}</span>${control}</label><div id="${id}Error"></div>`;
+  `<div class="field-row"><label class="stack"><span class="field-label">${label}</span>${control}</label><div id="${id}Error"></div></div>`;
 
 export const staffMarkup = `
     <section id="staff" class="card span3" aria-labelledby="staffTitle">
@@ -24,11 +25,10 @@ export const staffMarkup = `
         ${field("addStaffName", "Name", '<input id="addStaffName" class="field" autocomplete="off">')}
         ${field("addStaffCountry", "Country", `<select id="addStaffCountry" class="field">${staffCountryOptions}</select>`)}
         ${field("addStaffPhone", "Phone", '<input id="addStaffPhone" class="field" inputmode="tel" autocomplete="off">')}
-        <fieldset><legend class="field-label">Roles</legend>
+        <div class="field-row"><fieldset><legend class="field-label">Roles</legend>
           <div><label class="choice"><input type="checkbox" id="addStaffOPS" value="OPS">Operations</label><label class="choice"><input type="checkbox" id="addStaffFINANCE" value="FINANCE">Finance</label></div>
-          <span class="caption">Operations: trips, carriers and support. Finance: payments and payouts.</span></fieldset>
-        <div id="addStaffRolesError"></div>
-        ${field("addStaffReason", "Reason", `<select id="addStaffReason" class="field reason">${reasonOptions}</select>`)}
+          <span class="caption">Operations: trips, carriers and support. Finance: payments and payouts.</span></fieldset><div id="addStaffRolesError"></div></div>
+        ${field("addStaffReason", "Reason", `<select id="addStaffReason" class="field">${reasonOptions}</select>`)}
         <div><button id="addStaffButton" class="btn btn-primary" type="submit">Add staff</button></div>
         <div id="addStaffResult"></div>
       </form>
@@ -108,10 +108,12 @@ function drawStaffRow(row, member, outcome) {
     element('div', { class: 'row top' },
       element('div', { class: 'stack grow' }, element('strong', { text: member.fullName }), element('span', { class: 'caption', text: member.countryCode + ' number ending ' + member.phoneLastFour })),
       element('div', { class: 'row center' }, member.roles.map(role => roleChip(staffRoleWords[role] || 'Another role')))),
-    element('fieldset', {}, element('legend', { class: 'field-label', text: 'Roles' }), element('div', {}, boxes.map(box => element('label', { class: 'choice' }, box, staffRoleWords[box.value])))),
-    rolesError,
-    element('label', { class: 'stack reason' }, element('span', { id: reasonId, class: 'field-label' }, 'Reason', element('span', { class: 'visually-hidden', text: ' for ' + member.fullName })), reason),
-    reasonError,
+    element('div', { class: 'field-row' },
+      element('fieldset', {}, element('legend', { class: 'field-label', text: 'Roles' }), element('div', {}, boxes.map(box => element('label', { class: 'choice' }, box, staffRoleWords[box.value])))),
+      rolesError),
+    element('div', { class: 'field-row' },
+      element('label', { class: 'stack' }, element('span', { id: reasonId, class: 'field-label' }, 'Reason', element('span', { class: 'visually-hidden', text: ' for ' + member.fullName })), reason),
+      reasonError),
     element('div', { class: 'row center' }, save, remove, notSaved),
     result);
   if (outcome) result.append(outcome);

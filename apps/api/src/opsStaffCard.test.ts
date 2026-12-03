@@ -79,6 +79,30 @@ test("the page is two tabs, Work and Staff, with the staff card alone in Staff",
   assert.equal(html.includes('<a class="jump" href="#staff">'), false, "the Staff tab replaces the jump link");
 });
 
+// The page's layout is not run here (no CSS in the fake page): these check the markup and rules it relies on.
+test("each Add staff field sits in a row with its error, and only as wide as its box", async t => {
+  const f = await httpFixture(t);
+  const html = await (await fetch(f.base + "/admin")).text();
+  for (const [name, label, control] of [["Name", "Name", "input"], ["Country", "Country", "select"], ["Phone", "Phone", "input"], ["Reason", "Reason", "select"]]) {
+    assert.match(html, new RegExp(`<div class="field-row"><label class="stack"><span class="field-label">${label}</span><${control} id="addStaff${name}" class="field"[^>]*>(?:[\\s\\S]*?</select>)?</label><div id="addStaff${name}Error"></div></div>`), name);
+  }
+  assert.match(html, /<div class="field-row"><fieldset><legend class="field-label">Roles<\/legend>[\s\S]*?<\/fieldset><div id="addStaffRolesError"><\/div><\/div>/);
+  assert.ok(html.includes(".field-row{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);"), "the box column is at most 400px, its error beside it");
+  assert.ok(html.includes("@media (max-width:720px){.field-row{grid-template-columns:minmax(0,1fr)}}"), "on a phone the error goes under the box");
+});
+
+test("each staff row keeps its roles error beside the ticks and its reason error beside the reason", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  const row = staffRow(page, "Synthetic OPS");
+  const fieldRows = row.querySelectorAll("div").filter(div => div.className === "field-row");
+  assert.deepEqual(fieldRows.map(div => div.children.map(child => child.tagName)), [["fieldset", "div"], ["label", "div"]]);
+  assert.equal(fieldRows[1]!.children[0]!.className, "stack", "the reason label is as wide as its box column");
+  await page.click(page.visibleButton("Save roles", row)!);
+  assert.equal(fieldRows[1]!.children[1]!.textContent, "Choose a reason.");
+  assert.equal(fieldRows[1]!.children[1]!.querySelectorAll("div")[0]?.getAttribute("role"), "alert", "still read out");
+});
+
 test("an admin sees Add staff and the staff list; each row has its own ticks, reason and Save, with nothing chosen for them", async t => {
   const f = await httpFixture(t);
   const page = await openAs(f, f.tokens.admin);

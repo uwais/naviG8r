@@ -169,7 +169,7 @@ test("FINANCE: no carrier cards and no tabs; release shows the ledger credit, Ca
   await expect(ready.locator(".tag")).toHaveText("Payment released");
 });
 
-test("ADMIN: Add staff with nothing filled in says what is missing under each field and focuses the first", async ({ page }) => {
+test("ADMIN: Add staff with nothing filled in says what is missing beside each field and focuses the first", async ({ page }) => {
   await signIn(page, phones.admin);
   await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Staff" }).click();

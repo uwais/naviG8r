@@ -101,6 +101,10 @@ dialog.photo{width:min(960px,calc(100vw - 32px))}
 #pageMessage:empty,#byIdOff:empty{display:none}
 #pageMessage{margin:var(--space-4) var(--space-4) 0}
 #addStaffForm .field{max-width:400px}
-#addStaffForm>div:empty,#staffListBody article>div:empty{display:none}
+#addStaffForm>div:empty,#staffListBody article>div:empty,.field-row>div:empty{display:none}
+/* A field's box column, with its error beside it; on a narrow screen the error goes under the box. The label is
+   only as wide as the column, so a click beside the box does not open it. */
+.field-row{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:var(--space-2) var(--space-4);align-items:end}
+@media (max-width:720px){.field-row{grid-template-columns:minmax(0,1fr)}}
 footer{padding:var(--space-4);border-top:1px solid var(--line);display:flex;gap:var(--space-4);flex-wrap:wrap}
 `;

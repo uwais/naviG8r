@@ -59,7 +59,7 @@ To switch person: click **Sign out**, or use a new private window.
 ## C. Admin (8000000007)
 
 13. Click the **Staff** tab, leave Add staff empty and click **Add staff**.
-    **Right:** a red line under each empty field, and the cursor in Name. Nothing is added.
+    **Right:** a red line beside each empty field (under it in a narrow window), and the cursor in Name. Nothing is added.
 
 ## D. Someone who is not NaviG8r staff (8000000004)
 
