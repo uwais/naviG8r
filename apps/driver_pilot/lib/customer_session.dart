@@ -8,6 +8,20 @@ abstract final class CustomerSession {
       AuthorizationSession.user?["fullName"] as String?;
   static String? get userPhone =>
       AuthorizationSession.user?["phone"] as String?;
+
+  /// The signed-in phone as +{country code}{number}, or null without one. The server saves the
+  /// national digits and the code apart, and a user saved with no code is a +91 user.
+  static String? get userPhoneWithCountryCode {
+    final phone = userPhone?.trim() ?? "";
+    final digits = phone.replaceAll(RegExp(r"[^0-9]"), "");
+    if (digits.isEmpty) return null;
+    if (phone.startsWith("+")) return "+$digits";
+    final savedCode =
+        AuthorizationSession.user?["countryCode"]?.toString() ?? "";
+    final codeDigits = savedCode.replaceAll(RegExp(r"[^0-9]"), "");
+    return "+${codeDigits.isEmpty ? "91" : codeDigits}$digits";
+  }
+
   static String? get customerOrgId =>
       hasCustomerOrg ? AuthorizationSession.organizationId : null;
   static String? get customerOrgName => hasCustomerOrg

@@ -102,6 +102,12 @@ pass it with `MapPlace.start` and `MapPlace.end` to the two `LocationEndpointEdi
 on both, then add a `TwoPlaceMap` after them with the same pins and the two points. You should see no map until a place
 is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 
+**To change what the payment screen (Razorpay Checkout) opens with:** edit `razorpayCheckoutOptions` in
+`apps/driver_pilot/lib/razorpay_checkout_options.dart`; the phone app (`customer_checkout_mobile.dart`) and the website
+(`customer_checkout_web.dart`) both open checkout with it. Then update the exact option lists in
+`test/payment_phone_prefill_test.dart` and `test/payment_phone_prefill_web_test.dart`. You should see both fail until
+the lists match, then pass. The phone box is filled from `CustomerSession.userPhoneWithCountryCode` and is not locked.
+
 ## Gotchas learned the hard way
 
 - **A place box a list has dropped cannot take the map's moves.** The map hands a tap to the box of the chosen place; if
@@ -109,6 +115,9 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 - **Under flutter test the shared pin drawing never finishes.** `placePinIcons()` starts once, inside one test's fake
   time, so maps in tests keep Google's fallback pins. Test the drawing with `tester.runAsync(drawPlacePinIcons)`; awaiting
   the shared one hangs the run and the per-test timeout does not stop it.
+- **Plain `flutter test` skips the website checkout test.** `test/payment_phone_prefill_web_test.dart` needs a browser
+  (`@TestOn('browser')`), so it runs only with `flutter test --platform chrome test/payment_phone_prefill_web_test.dart`.
+  Without that run, a change to the website's checkout goes untested.
 
 - **The data file is version 8.** `persistence.ts` reads versions 1 to 8 and always writes 8. A server built before the
   Load Board refuses a version 8 file (`unsupported_store_version`), so rolling back past this change needs the file

@@ -1,6 +1,6 @@
 import "dart:js" as js;
 
-import "pilot_api.dart";
+import "razorpay_checkout_options.dart";
 
 typedef CheckoutSuccess = void Function({
   required String orderId,
@@ -26,6 +26,7 @@ class CustomerCheckoutController {
     required String orderId,
     required int amountPaise,
     required String shipmentId,
+    required String? contact,
   }) {
     final RazorpayCtor = js.context["Razorpay"];
     if (RazorpayCtor is! js.JsFunction) {
@@ -44,13 +45,11 @@ class CustomerCheckoutController {
       );
     });
     final options = js.JsObject.jsify({
-      "key": keyId,
-      "amount": amountPaise,
-      "currency": "INR",
-      "name": "NaviG8r",
-      "description": "Authorize shipment payment",
-      "order_id": orderId,
-      "timeout": razorpayCheckoutTimeoutSeconds,
+      ...razorpayCheckoutOptions(
+          keyId: keyId,
+          orderId: orderId,
+          amountPaise: amountPaise,
+          contact: contact),
       "handler": handler,
       "modal": {
         "ondismiss": js.allowInterop(() => onError("Payment cancelled.")),

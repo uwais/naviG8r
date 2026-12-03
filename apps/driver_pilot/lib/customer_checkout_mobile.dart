@@ -1,6 +1,6 @@
 import "package:razorpay_flutter/razorpay_flutter.dart";
 
-import "pilot_api.dart";
+import "razorpay_checkout_options.dart";
 
 typedef CheckoutSuccess = void Function({
   required String orderId,
@@ -43,20 +43,17 @@ class CustomerCheckoutController {
     required String orderId,
     required int amountPaise,
     required String shipmentId,
+    required String? contact,
   }) {
     final rzp = _rzp;
     if (rzp == null) {
       onError("Payment handler not ready.");
       return;
     }
-    rzp.open({
-      "key": keyId,
-      "amount": amountPaise,
-      "currency": "INR",
-      "name": "NaviG8r",
-      "description": "Authorize shipment payment",
-      "order_id": orderId,
-      "timeout": razorpayCheckoutTimeoutSeconds,
-    });
+    rzp.open(razorpayCheckoutOptions(
+        keyId: keyId,
+        orderId: orderId,
+        amountPaise: amountPaise,
+        contact: contact));
   }
 }
