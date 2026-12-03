@@ -36,8 +36,8 @@ class LoadToPost {
   final int weightKg;
 }
 
-// The server's rules (features/loadBoard/postedLoadInput.ts). It sets no last pickup day; the picker stops a year
-// ahead only because a date picker needs an end.
+// The server's rules (features/loadBoard/postedLoadInput.ts). It refuses a last pickup day more than 366 days ahead,
+// so the picker's year leaves a day to spare.
 const _daysThePickerOffers = 365;
 const _maxTownLength = 80;
 const _maxPackageCount = 10000;

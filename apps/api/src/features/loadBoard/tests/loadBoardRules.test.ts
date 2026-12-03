@@ -60,7 +60,7 @@ test("posting refuses pickup days outside the rules, a bad package size and a to
   assert.equal(townNames.status, 201, "a town name may have a hyphen, or be written in Devanagari");
 });
 
-test("a load may be posted for any day from today on, with a pickup window of any length (owner, Nov 2026)", async t => {
+test("a load may be posted for any day up to a year ahead, with a pickup window of any length (owner, Nov 2026)", async t => {
   const fx = await loadBoardFixture(t);
   const farAhead = await fx.post(loadBody({ earliestPickupDate: indiaDay(60), latestPickupDate: indiaDay(60) }));
   assert.equal(farAhead.status, 201, `60 days ahead: ${JSON.stringify(farAhead.body)}`);
@@ -68,6 +68,8 @@ test("a load may be posted for any day from today on, with a pickup window of an
   assert.equal(longWindow.status, 201, `a 20-day window: ${JSON.stringify(longWindow.body)}`);
   const yearAhead = await fx.post(loadBody({ earliestPickupDate: indiaDay(365), latestPickupDate: indiaDay(365) }));
   assert.equal(yearAhead.status, 201, "the last day the app's picker offers");
+  const tooFar = await fx.post(loadBody({ earliestPickupDate: indiaDay(0), latestPickupDate: indiaDay(367) }));
+  assert.deepEqual([tooFar.status, tooFar.body.error], [400, "latest_pickup_too_far_ahead"], "more than 366 days ahead");
   assert.deepEqual([longWindow.body.load.earliestPickupDate, longWindow.body.load.latestPickupDate], [indiaDay(0), indiaDay(20)]);
 });
 

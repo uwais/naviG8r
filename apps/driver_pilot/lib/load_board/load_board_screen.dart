@@ -1,7 +1,7 @@
 // The Load Board (Load Board phase 1, 4 Nov 2026): open loads shippers posted, soonest pickup first, for the office
 // of an approved carrier. Never a driver. A load shows its towns, weight, size if given and pickup days, and nothing
 // else: no amount, no shipper, no address. "Add a trip for this load" opens today's Add a trip form, filled in. The
-// Load alerts switch sits on top, the same setting as on Profile, unless the server refuses this person the board.
+// Load alerts switch sits on top, the same setting as on Profile, once the server has answered with the board.
 import "dart:async";
 
 import "package:dio/dio.dart" show DioException;
@@ -36,8 +36,8 @@ class _LoadBoardScreenState extends State<LoadBoardScreen> {
   bool _loading = true;
   String? _failure;
   // A company not yet approved, or a person who is not its office, gets no load alerts from the server, so the
-  // switch would promise alerts that never arrive.
-  bool _boardRefused = false;
+  // switch waits until the board has answered: shown before that, it would promise alerts that may never arrive.
+  bool _boardAllowed = false;
 
   @override
   void initState() {
@@ -55,7 +55,7 @@ class _LoadBoardScreenState extends State<LoadBoardScreen> {
       final raw = r.data?["loads"];
       if (!mounted) return;
       setState(() {
-        _boardRefused = false;
+        _boardAllowed = true;
         _loads = raw is List
             ? raw.whereType<Map<String, dynamic>>().toList()
             : <Map<String, dynamic>>[];
@@ -66,8 +66,9 @@ class _LoadBoardScreenState extends State<LoadBoardScreen> {
       final code = body is Map ? body["error"] : null;
       setState(() {
         _loads = [];
-        _boardRefused =
-            code == "carrier_compliance_required" || code == "forbidden";
+        if (code == "carrier_compliance_required" || code == "forbidden") {
+          _boardAllowed = false;
+        }
         _failure = code == "carrier_compliance_required"
             ? "NaviG8r must approve your company before you can see the Load Board."
             : code == "forbidden"
@@ -143,7 +144,7 @@ class _LoadBoardScreenState extends State<LoadBoardScreen> {
               NvRefreshButton(loading: _loading, onPressed: _load),
             ]),
             const SizedBox(height: NvSpace.s3),
-            if (!_boardRefused) const LoadAlertsSwitch(),
+            if (_boardAllowed) const LoadAlertsSwitch(),
             if (_loading && _loads.isEmpty && _failure == null) ...[
               const SizedBox(height: NvSpace.s3),
               const NvListLoadingCard(),

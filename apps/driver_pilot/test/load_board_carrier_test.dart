@@ -1,5 +1,7 @@
 // Load Board phase 1, the carrier side (4 Nov 2026): the office's board, adding a trip for a load with today's
 // Add a trip form, and the Load alerts switch. A driver never sees any of it. Names and places are synthetic.
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:driver_pilot/driver_flow.dart';
 import 'package:driver_pilot/driver_session.dart';
@@ -35,7 +37,7 @@ LoadForTrip loadForTrip() => LoadForTrip.fromBoard(boardLoad())!;
 
 /// The carrier app on [server], recording every path it asks for; [loadBoard] answers the board.
 List<String> signIn(app.CarrierServer server,
-    {ResponseBody Function()? loadBoard}) {
+    {FutureOr<ResponseBody> Function()? loadBoard}) {
   app.signInToCarrierApp(server);
   final asked = <String>[];
   api.dio.httpClientAdapter = MockApiAdapter((request) {
@@ -422,7 +424,7 @@ void main() {
       testWidgets(
           'a board refused with $refusal shows no Load alerts switch: no alerts would arrive',
           (tester) async {
-        signIn(ownerServer(),
+        final asked = signIn(ownerServer(),
             loadBoard: () => jsonResponse({'error': refusal}, 409));
         await app.mountCarrierApp(tester, '/driver/load-board',
             size: const Size(360, 2000));
@@ -430,18 +432,54 @@ void main() {
         expect(find.text('Load alerts'), findsNothing);
         expect(find.text('Tell me when a shipper posts a load.'), findsNothing);
         expect(find.byType(Switch), findsNothing);
+        expect(asked, isNot(contains('GET /v1/me/settings')),
+            reason: 'the switch never showed, so it never read the setting');
       });
     }
 
-    testWidgets('a board that could not load keeps the Load alerts switch',
+    testWidgets('no Load alerts switch while the board is still loading',
         (tester) async {
+      final board = Completer<ResponseBody>();
+      final asked = signIn(ownerServer(), loadBoard: () => board.future);
+      final router = await app.mountCarrierApp(tester, '/driver',
+          size: const Size(360, 2000));
+      asked.clear();
+      router.go('/driver/load-board');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(asked, contains('GET /v1/load-board'));
+      expect(find.text('Load alerts'), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+      expect(asked, isNot(contains('GET /v1/me/settings')));
+
+      board.complete(jsonResponse({
+        'loads': [boardLoad()]
+      }));
+      await tester.pumpAndSettle();
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget);
+      expect(find.text('Load alerts'), findsOneWidget,
+          reason: 'the board answered, so the office gets alerts');
+      expect(asked, contains('GET /v1/me/settings'));
+    });
+
+    testWidgets(
+        'a board that could not load shows no Load alerts switch until Try again loads it',
+        (tester) async {
+      var boardAnswers = 0;
       signIn(ownerServer(),
-          loadBoard: () => jsonResponse({'error': 'unavailable'}, 503));
+          loadBoard: () => boardAnswers++ == 0
+              ? jsonResponse({'error': 'unavailable'}, 503)
+              : jsonResponse({
+                  'loads': [boardLoad()]
+                }));
       await app.mountCarrierApp(tester, '/driver/load-board',
           size: const Size(360, 2000));
       expect(find.text('Could not load the Load Board.'), findsOneWidget);
-      expect(find.text('Load alerts'), findsOneWidget,
-          reason: 'a passing failure says nothing about whether alerts arrive');
+      expect(find.text('Load alerts'), findsNothing);
+
+      await tapButton(tester, 'Try again');
+      expect(find.text('Bengaluru to Chennai'), findsOneWidget);
+      expect(find.text('Load alerts'), findsOneWidget);
     });
 
     testWidgets('a driver Profile has no Load alerts', (tester) async {

@@ -62,6 +62,16 @@ void main() {
     expect(shown.selection.extentOffset, 1, reason: 'just after the 9');
   });
 
+  test('Delete just before a comma deletes the digit after it', () {
+    final shown = edit('90,000', 2, '90000', 2);
+    expect(shown.text, '9,000',
+        reason: 'the comma alone would come straight back and the key would seem dead');
+    expect(shown.selection.extentOffset, 3, reason: 'still just after "90"');
+    final longer = edit('1,00,000', 1, '100,000', 1);
+    expect(longer.text, '10,000');
+    expect(longer.selection.extentOffset, 1, reason: 'still just after the 1');
+  });
+
   test('a key other than a digit does nothing, so 2.5 never turns into 25', () {
     for (final (before, after) in [('2', '2.'), ('9,000', '9,000a'), ('', '-5')]) {
       final shown = edit(before, before.length, after, after.length);
