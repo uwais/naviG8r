@@ -113,6 +113,8 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 - **The Weight boxes on Search by route and Post a load hold commas** ("1,00,000", `WeightDigitGrouping` in
   `shipper/weight_box.dart`). Read them with `typedWeightKg`, and fill one with `weightBoxText`: `int.tryParse` on the
   box reads "90,000" as no weight, and the shipper gets "Enter a weight greater than 0 kg." for a weight they typed.
+  Book a trip's Weight box does not group, but a shipper can still type "1,00,000" there, so it reads with
+  `typedWeightKg` too. The grouping box refuses any key but a digit or comma: dropping a "." turned 2.5 into 25.
 
 - **The data file is version 8.** `persistence.ts` reads versions 1 to 8 and always writes 8. A server built before the
   Load Board refuses a version 8 file (`unsupported_store_version`), so rolling back past this change needs the file

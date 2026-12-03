@@ -12,15 +12,18 @@ int? typedWeightKg(String boxText) =>
 /// What a Weight box shows for [kilograms]: "90,000".
 String weightBoxText(int kilograms) => indianDigitGrouping("$kilograms");
 
-/// Keeps only digits, groups them, and puts the cursor back after the same digit it followed.
+/// Groups the digits and puts the cursor back after the same digit it followed.
 class WeightDigitGrouping extends TextInputFormatter {
   const WeightDigitGrouping();
 
   static final _notADigit = RegExp(r"\D");
+  static final _notADigitOrComma = RegExp(r"[^\d,]");
 
   @override
   TextEditingValue formatEditUpdate(
       TextEditingValue oldValue, TextEditingValue newValue) {
+    // Any other key does nothing: dropping the "." would turn a typed 2.5 into 25 with no error.
+    if (newValue.text.contains(_notADigitOrComma)) return oldValue;
     final cursor = newValue.selection.isValid
         ? newValue.selection.extentOffset.clamp(0, newValue.text.length)
         : newValue.text.length;

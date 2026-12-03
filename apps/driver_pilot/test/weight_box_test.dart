@@ -62,8 +62,18 @@ void main() {
     expect(shown.selection.extentOffset, 1, reason: 'just after the 9');
   });
 
-  test('anything but digits is dropped', () {
-    expect(typed('9a0.0 0-0').text, '90,000');
+  test('a key other than a digit does nothing, so 2.5 never turns into 25', () {
+    for (final (before, after) in [('2', '2.'), ('9,000', '9,000a'), ('', '-5')]) {
+      final shown = edit(before, before.length, after, after.length);
+      expect(shown.text, before, reason: '$after was refused');
+      expect(shown.selection.extentOffset, before.length);
+    }
+    expect(typed('1500.5').text, '',
+        reason: 'a pasted part weight is refused, not read as 15,005');
+  });
+
+  test('a pasted weight that already has commas is kept', () {
+    expect(typed('1,00,000').text, '1,00,000');
   });
 
   test('the typed weight is read without its commas', () {

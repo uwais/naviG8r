@@ -255,6 +255,16 @@ void main() {
       expect(bookButton(tester).onPressed, isNull, reason: 'no Pay without a price');
     });
 
+    testWidgets('a weight typed with commas is read as that weight',
+        (tester) async {
+      await showPricedBook(tester);
+      await tester.enterText(field('Weight'), '1,00,001');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a weight of 1,00,000 kg or less.'), findsOneWidget,
+          reason: 'the limit is shown with commas, so a weight typed the same way must be read');
+      expect(find.text('Enter a weight greater than 0 kg.'), findsNothing);
+    });
+
     testWidgets('a server error never shows HTTP text, and Try again re-asks',
         (tester) async {
       final server = await showShipperApp(tester, searchedBook,
