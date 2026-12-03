@@ -13,7 +13,7 @@ import type { Store } from "./store.ts";
 import type { EwayBillStartBlockReason } from "./ewayBillStartGate.ts";
 import { enqueuePushIntentForNotification } from "./features/push/push.ts";
 import { postedLoadNoticeStillTheirs } from "./features/loadBoard/loadBoardAudience.ts";
-import { bookingReadyToAccept } from "./services.ts";
+import { carrierHearsOf, shipmentsTheCarrierWasToldOf } from "./carrierHearsOfBooking.ts";
 import type { AnchorTrip, Conversation, ConversationEscalationGrant, ConversationMessage, Notification, Shipment } from "./types.ts";
 
 const MAX_MESSAGE_LENGTH = 4000;
@@ -34,27 +34,6 @@ type WorkflowSnapshot = {
   trips: Map<string, { status: string; startedAt?: number; completedAt?: number; carrierId: string; assignedDriverUserId?: string }>;
   payments: Map<string, { status: string; shipmentId: string; updatedAt: number }>;
 };
-
-/**
- * Owner, 28 Nov 2026: the carrier hears of a booking only once it can be accepted (bookingReadyToAccept), and never
- * of one that closed before then: expired unpaid, left behind by its trip, or cancelled by Finance while unpaid.
- * A carrier already told of a booking keeps hearing of it. That comes from the stored notices, not the booking's
- * state now, so a cancel or a server restart does not change it.
- */
-function carrierHearsOf(store: Store, shipment: Shipment, carrierWasTold = false): boolean {
-  if (carrierWasTold) return true;
-  if (shipment.status === "PENDING_CARRIER_ACCEPT") return bookingReadyToAccept(store, shipment);
-  return shipment.status !== "FAILED_CARRIER_REFUNDED";
-}
-
-/** The shipments the carrier organization on them has a stored notice about. */
-function shipmentsTheCarrierWasToldOf(store: Store): Set<string> {
-  const told = new Set<string>();
-  for (const notice of store.notifications.values()) {
-    if (notice.shipmentId && notice.recipientOrgId === store.shipments.get(notice.shipmentId)?.carrierId) told.add(notice.shipmentId);
-  }
-  return told;
-}
 
 export function workflowSnapshot(store: Store): WorkflowSnapshot {
   const carrierWasToldOf = shipmentsTheCarrierWasToldOf(store);
