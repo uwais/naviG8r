@@ -68,7 +68,8 @@ To switch person: click **Sign out**, or use a new private window.
 
 ## E. Today's pages are untouched
 
-15. Open **http://127.0.0.1:3145/ops** and **http://127.0.0.1:3145/ops/v1**.
+15. Open **http://127.0.0.1:3145/ops** and sign in as Operations (8000000005). D signed you out, so it asks.
+    Then open **http://127.0.0.1:3145/ops/v1** in the same tab.
     **Right:** today's compact page and the full dashboard, working as before.
 
 ## F. E-way bills (Operations 8000000005, then Finance 8000000006)
