@@ -81,8 +81,9 @@ shows only with `user.role_manage` (ADMIN); with one tab left there is no tab ba
 not shown: the carrier cards need `kyc.verify`, the e-way bill cards `eway_bill.check` (both OPS). Payments, trip cancel
 requests and the Load Board stay for every staff role. Hiding is display only: the server still checks every request.
 
-Someone with no platform organization (a shipper, a carrier) sees only the staff-only line and Sign out
-(`showNotStaff` in `opsConsoleBeta.ts`). The older role routes (`/v1/roles` on the platform organization,
+Someone with no platform organization (a shipper, a carrier) is told after the code, never before it, so the page
+does not reveal who is staff. They stay on the sign-in screen with the staff-only line and Use another number, their
+session is dropped, and nothing else loads (`showNotStaff` in `opsConsoleBeta.ts`). The older role routes (`/v1/roles` on the platform organization,
 `/v1/ops/dashboard-access`, `/v1/ops-admins`) need a reason and count toward the same limit
 (`platformRoleChangeAllowed` in `httpServer.ts`). The V2 page's Membership roles form (`opsPortal.ts`) sends the
 reason typed in its staff section, so its Save handler lives in that page's staff script.

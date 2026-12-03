@@ -351,21 +351,40 @@ test("FINANCE sees no carrier or e-way bill cards and no Staff tab, and the page
   for (const path of ["/v1/ops/staff", "/ops/compliance/pending", "/ops/eway-bills"]) assert.equal(page.requests.some(request => request.path === path), false, path);
 });
 
-test("someone who is not NaviG8r staff sees only the staff-only line and Sign out", async t => {
+test("someone who is not NaviG8r staff stays on the sign-in screen with the staff-only line and a way to use another number", async t => {
   const f = await httpFixture(t);
   f.store.membershipRoles.set(`${f.ops.user.id}:${f.ops.orgId}`, []);
   for (const token of [f.tokens.shipperA, f.tokens.carrierA, f.tokens.ops]) {
     const page = await openAs(f, token);
-    assert.equal(page.byId("notice").hidden, false);
-    assert.equal(page.byId("noticeText").textContent, "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.");
-    assert.equal(page.byId("noticeHelp").textContent, "");
-    assert.equal(page.byId("sections").hidden, true);
-    assert.equal(page.byId("tools").hidden, true);
-    assert.equal(page.byId("accountDetails").hidden, true, "no organization picker or roles");
-    assert.equal(page.byId("account").hidden, false);
-    assert.equal(page.byId("signout").hidden, false);
+    assert.equal(page.byId("signin").hidden, false);
+    assert.equal(page.byId("signinResult").textContent, "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.Use another number");
+    assert.equal(page.byId("workspace").hidden, true, "no staff page, tabs or cards");
+    assert.equal(page.byId("account").hidden, true, "no name, roles or organization picker");
     assert.deepEqual(page.requests.map(request => request.path).filter(path => path !== "/v1/auth/me"), [], "no lists are asked for");
+    assert.equal(page.session.has("navig8r_access"), false, "a reload starts at sign-in");
   }
+});
+
+test("a shipper who signs in on the page is told on the sign-in screen, and Use another number starts over", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, undefined);
+  page.byId("country").value = "+91";
+  page.byId("phone").value = f.shipperA.user.phone;
+  await page.byId("start").onclick?.(submit);
+  await page.settle();
+  await page.click(page.byId("verify"));
+  assert.equal(page.byId("signin").hidden, false);
+  assert.ok(page.byId("signinResult").textContent.startsWith("This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app."), page.byId("signinResult").textContent);
+  assert.equal(page.byId("workspace").hidden, true);
+  assert.equal(page.byId("account").hidden, true);
+  assert.deepEqual(page.requests.map(request => request.path), ["/v1/auth/otp/start", "/v1/auth/otp/verify", "/v1/auth/me"]);
+
+  await page.click(page.visibleButton("Use another number", page.byId("signinResult"))!);
+  assert.equal(page.byId("signinResult").textContent, "");
+  assert.equal(page.byId("phone").value, "");
+  assert.equal(page.byId("code").value, "");
+  assert.equal(page.focused, page.byId("phone"));
+  assert.equal(page.session.has("navig8r_access"), false);
 });
 
 test("signing in with a number that has no account in the chosen country says to check the country", async t => {

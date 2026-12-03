@@ -616,6 +616,7 @@ async function loadSession() {
   const saved = org;
   org = '';
   me = await request('/v1/auth/me');
+  if (!me.organizations.some(organization => organization.kind === 'PLATFORM')) return showNotStaff();
   org = me.organizations.some(organization => organization.id === saved) ? saved : me.organizations.length === 1 ? me.organizations[0].id : '';
   if (org) sessionStorage.setItem('navig8r_org', org); else sessionStorage.removeItem('navig8r_org');
   byId('pageMessage').replaceChildren();
@@ -627,10 +628,25 @@ async function loadSession() {
   try { await loadWorkspace(); }
   catch (error) { byId('pageMessage').replaceChildren(message('err', "Couldn't load the workspace: " + error.message + '.')); }
 }
-// Shippers and carriers land here too, so anyone who is not staff gets only this line and Sign out.
+// Shippers and carriers sign in here too. They are told only after the code, so the sign-in screen never tells
+// anyone which numbers are staff, and they stay on that screen with their session dropped.
 function showNotStaff() {
-  byId('accountDetails').hidden = true;
-  showNotice('This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.', '');
+  token = org = '';
+  sessionStorage.removeItem('navig8r_access');
+  sessionStorage.removeItem('navig8r_org');
+  byId('pageMessage').replaceChildren();
+  byId('workspace').hidden = byId('account').hidden = true;
+  byId('signin').hidden = false;
+  const another = element('button', { class: 'btn btn-secondary btn-sm', type: 'button', text: 'Use another number' });
+  another.onclick = useAnotherNumber;
+  byId('signinResult').replaceChildren(message('info', 'This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.'), element('div', {}, another));
+}
+function useAnotherNumber() {
+  byId('signinResult').replaceChildren();
+  challenge = '';
+  byId('phone').value = byId('code').value = '';
+  waitToResend(0);
+  byId('phone').focus();
 }
 async function loadWorkspace() {
   byId('workspace').hidden = false;

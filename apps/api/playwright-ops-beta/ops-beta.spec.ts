@@ -191,11 +191,13 @@ test("ADMIN: Add staff with nothing filled in says what is missing under each fi
   await expect(page.locator("#addStaffName")).toBeFocused();
 });
 
-test("someone who is not NaviG8r staff sees only the staff-only line and Sign out", async ({ page }) => {
+test("someone who is not NaviG8r staff stays on the sign-in screen, is told so, and can use another number", async ({ page }) => {
   await signIn(page, phones.carrierOwner, "This page is for NaviG8r staff. Shippers and carriers use the NaviG8r app.");
-  await expect(page.locator("#sections")).toBeHidden();
-  await expect(page.locator("#accountDetails")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.locator("#workspace")).toBeHidden();
+  await expect(page.locator("#account")).toBeHidden();
+  await page.getByRole("button", { name: "Use another number" }).click();
+  await expect(page.locator("#signin").getByLabel("Phone")).toBeFocused();
+  await expect(page.locator("#signin").getByLabel("Phone")).toHaveValue("");
 });
 
 // Not run when written: these need the e-way bill rows that scripts/rbac-manual.mjs seeds (at least one bill to check).
