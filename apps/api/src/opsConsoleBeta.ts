@@ -5,6 +5,7 @@ import { tripCancelMarkup, tripCancelScript } from "./opsConsoleBetaTripCancels.
 import { podPhotoMarkup, podPhotoScript } from "./opsConsoleBetaPodPhotos.ts";
 import { postedLoadMarkup, postedLoadScript } from "./opsConsoleBetaPostedLoads.ts";
 import { staffMarkup, staffScript } from "./opsConsoleBetaStaff.ts";
+import { tabBarMarkup, tabScript } from "./opsConsoleBetaTabs.ts";
 import { firebaseSignInMarkup, firebaseSignInPolicySources, firebaseSignInScript, phoneForSignInScript, staffCountryOptions, staffSignInNotSetUpMarkup, type SignInElementIds, type StaffSignIn } from "./staffSignIn.ts";
 
 /**
@@ -13,7 +14,7 @@ import { firebaseSignInMarkup, firebaseSignInPolicySources, firebaseSignInScript
  * Built from the "NaviG8r ops console" design on the NaviG8r design system; token names match that system.
  *
  * Over 500 lines because markup and script are one screen: every element id the script reads is defined
- * here, or in opsConsoleBetaEwayBills.ts, opsConsoleBetaTripCancels.ts, opsConsoleBetaPodPhotos.ts, opsConsoleBetaPostedLoads.ts or opsConsoleBetaStaff.ts, which are pasted in with it, and splitting them would leave each half unreadable without the other. The stylesheet lives apart.
+ * here, or in opsConsoleBetaEwayBills.ts, opsConsoleBetaTripCancels.ts, opsConsoleBetaPodPhotos.ts, opsConsoleBetaPostedLoads.ts, opsConsoleBetaStaff.ts or opsConsoleBetaTabs.ts, which are pasted in with it, and splitting them would leave each half unreadable without the other. The stylesheet lives apart.
  */
 export function opsConsoleBetaHtml(signIn: StaffSignIn): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -76,6 +77,8 @@ const markup = (signInSection: string) => `
 </section>
 <div id="workspace" hidden>
   <div id="notice" class="card notice" hidden><p id="noticeText"></p><p id="noticeHelp" class="caption"></p></div>
+  <main id="sections" hidden>${tabBarMarkup}
+  <div id="workPanel" role="tabpanel" aria-labelledby="tabWork">
   <div id="tools" class="tools" hidden>
     <span class="caption">Needs someone</span>
     <a class="jump" href="#carriers" id="jumpCarriers">Carriers waiting <span class="count" id="countCarriers">0</span></a>
@@ -83,12 +86,11 @@ const markup = (signInSection: string) => `
     <a class="jump" href="#tripCancels">Trip cancel requests <span class="count" id="countTripCancels">0</span></a>
     <a class="jump" href="#ewayBills" id="jumpEwayBills">E-way bills to check <span class="count" id="countEwayBills">0</span></a>
     <a class="jump" href="#ewayMissing" id="jumpEwayMissing">Missing e-way bills <span class="count" id="countEwayMissing">0</span></a>
-    <a class="jump" href="#staff">NaviG8r staff</a>
     <a class="jump" href="#postedLoads">Load Board</a>
     <div class="grow"></div>
     <div id="legend" class="legend" role="group" aria-label="Status key"><span class="caption">Status key</span></div>
   </div>
-  <main id="sections" hidden>
+  <div class="sections">
     <section id="carriers" class="card span2" aria-labelledby="carriersTitle">
       <div class="head"><h2 id="carriersTitle">Carriers waiting for approval</h2><span id="carriersCount" class="caption"></span><div class="grow"></div><span id="carriersUpdated" class="caption"></span><button id="carriersReload" class="btn btn-quiet btn-sm" type="button">Reload</button></div>
       <div id="carriersBody"></div>
@@ -110,7 +112,11 @@ const markup = (signInSection: string) => `
     <section id="payments" class="card span3" aria-labelledby="paymentsTitle">
       <div class="head"><h2 id="paymentsTitle">Payments waiting for release</h2><span id="paymentsCount" class="caption"></span><div class="grow"></div><span id="paymentsUpdated" class="caption"></span><button id="paymentsReload" class="btn btn-quiet btn-sm" type="button">Reload</button></div>
       <div id="paymentsBody"></div>
-    </section>${tripCancelMarkup}${staffMarkup}${ewayBillMarkup}${postedLoadMarkup}
+    </section>${tripCancelMarkup}${ewayBillMarkup}${postedLoadMarkup}
+  </div>
+  </div>
+  <div id="staffPanel" class="sections" role="tabpanel" aria-labelledby="tabStaff" hidden>${staffMarkup}
+  </div>
   </main>
 </div>
 <dialog id="release" aria-labelledby="releaseTitle" aria-describedby="releaseText">
@@ -294,6 +300,8 @@ function resetByIdReason() {
 async function loadCarriers() {
   const allowed = can('kyc.verify'), onlyOps = 'Only OPS can review carriers. You hold ' + inWords(principal.roles) + '.';
   byId('carriersReload').hidden = byId('jumpCarriers').hidden = !allowed;
+  // A card the role cannot act on is not shown. The server refuses the list and the review without kyc.verify.
+  byId('carriers').hidden = byId('byId').hidden = !allowed;
   byId('byIdOff').replaceChildren(allowed ? '' : note(onlyOps));
   for (const control of byId('byIdForm').elements) control.disabled = !allowed;
   if (!document.querySelector('input[name=decision]:checked')) resetByIdReason();
@@ -641,6 +649,7 @@ async function loadWorkspace() {
     return showNotice("You're signed in, but you don't have an operator role for " + name + '.', "This page is for the NaviG8r operations team. If you work there, ask a teammate with ADMIN to add OPS or FINANCE, or change the organization you're acting for.");
   }
   byId('notice').hidden = true;
+  showTabs(can('user.role_manage'));
   byId('tools').hidden = byId('sections').hidden = false;
   await Promise.all([loadCarriers(), loadPayments(), loadTripCancels(), loadStaff(), loadEwayBills(), loadPostedLoads()]);
 }
@@ -686,6 +695,7 @@ ${tripCancelScript}
 ${podPhotoScript}
 ${postedLoadScript}
 ${staffScript}
+${tabScript}
 byId('legend').append(...[['Done', 'good'], ['Someone must act', 'attention'], ['Blocked or failed', 'problem'], ['In progress', 'info']].map(statusTag));
 if (!token) byId('signin').hidden = false;
 else {

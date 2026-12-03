@@ -72,7 +72,14 @@ older pages stay at `/admin/v1`, `/ops/v1`, `/admin/v2`, `/ops/v2` and `/ops` un
 | File | What it does |
 |---|---|
 | `apps/api/src/opsConsoleBetaStaff.ts` | The "NaviG8r staff" card: Add staff first, with its own reason list, then the staff list, where each row saves on its own and is redrawn from the server's reply |
+| `apps/api/src/opsConsoleBetaTabs.ts` | The Work and Staff tabs: the tab bar, which tab a role sees, arrow keys, and the `#work` / `#staff` address |
 | `apps/api/src/platformStaff.ts` | The staff routes (`GET|POST /v1/ops/staff`, `PUT /v1/ops/staff/:userId`) and `staffWriteLimit`, the one write limit every route that changes platform roles shares |
+
+The page has two tabs (owner, 2 Dec 2026): Work, the work cards, and Staff, the staff card alone (`showTabs` in
+`opsConsoleBetaTabs.ts`). Switching loads nothing, and the address keeps the tab (`#work`, `#staff`) for a reload. Staff
+shows only with `user.role_manage` (ADMIN); with one tab left there is no tab bar. A card the role cannot act on is
+not shown: the carrier cards need `kyc.verify`, the e-way bill cards `eway_bill.check` (both OPS). Payments, trip cancel
+requests and the Load Board stay for every staff role. Hiding is display only: the server still checks every request.
 
 Someone with no platform organization (a shipper, a carrier) sees only the staff-only line and Sign out
 (`showNotStaff` in `opsConsoleBeta.ts`). The older role routes (`/v1/roles` on the platform organization,

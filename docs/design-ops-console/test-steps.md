@@ -46,9 +46,7 @@ To switch person: click **Sign out**, or use a new private window.
 
 ## B. Finance (8000000006)
 
-8. **Right:**
-   - The carriers card says "Only OPS can review carriers. You hold FINANCE."
-   - The ID form is greyed out and says the same.
+8. **Right:** no Work and Staff tabs, and no carriers card or ID form.
 9. In the payments table, row **load-a-hold** has a grey button and "Hold ends …".
 10. In row **load-a-expired**, click **Release payment…**.
     **Right:** a box shows Shipper paid ₹50, NaviG8r commission − ₹5, Credited to the ledger balance ₹45. It says the credit
@@ -60,7 +58,7 @@ To switch person: click **Sign out**, or use a new private window.
 
 ## C. Admin (8000000007)
 
-13. In **NaviG8r staff**, leave Add staff empty and click **Add staff**.
+13. Click the **Staff** tab, leave Add staff empty and click **Add staff**.
     **Right:** a red line under each empty field, and the cursor in Name. Nothing is added.
 
 ## D. Someone who is not NaviG8r staff (8000000004)
@@ -101,7 +99,7 @@ The test server must have e-way bill examples loaded. If the two cards below are
     is needed" lists each shipment with its reason, in plain words.
     **Wrong:** a reason shown in capitals with underscores.
 22. Sign out and sign in as Finance (8000000006).
-    **Right:** both cards say "Only OPS can check e-way bills. You hold FINANCE." and show no bills.
+    **Right:** neither e-way bill card is shown.
 
 ## Stop it
 

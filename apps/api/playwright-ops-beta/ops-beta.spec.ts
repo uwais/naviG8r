@@ -104,12 +104,11 @@ test("review by ID: nothing chosen, and the reason list follows the decision", a
   await expect(form.getByRole("button", { name: "Record review" })).toBeEnabled();
 });
 
-test("FINANCE: carrier review is off; release shows the ledger credit, Cancel and Esc close it, Release records it in the row", async ({ page }) => {
+test("FINANCE: no carrier cards and no tabs; release shows the ledger credit, Cancel and Esc close it, Release records it in the row", async ({ page }) => {
   await signIn(page, phones.finance);
-  await expect(page.locator("#carriers").getByText("Only OPS can review carriers. You hold FINANCE.")).toBeVisible();
-  await expect(page.locator("#byIdForm").getByText("Only OPS can review carriers. You hold FINANCE.")).toBeVisible();
-  await expect(page.locator("#byIdForm").getByRole("button", { name: "Record review" })).toBeDisabled();
-  await expect(page.locator("#byIdForm").getByLabel("Carrier ID")).toBeDisabled();
+  await expect(page.locator("#carriers")).toBeHidden();
+  await expect(page.locator("#byId")).toBeHidden();
+  await expect(page.getByRole("tablist")).toBeHidden();
 
   await expect(page.getByRole("columnheader", { name: "Ledger credit" })).toBeVisible();
   const held = page.getByRole("row", { name: /load-a-hold/ });
@@ -172,6 +171,15 @@ test("FINANCE: carrier review is off; release shows the ledger credit, Cancel an
 
 test("ADMIN: Add staff with nothing filled in says what is missing under each field and focuses the first", async ({ page }) => {
   await signIn(page, phones.admin);
+  await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Staff" }).click();
+  await expect(page).toHaveURL(/#staff$/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Staff" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Staff" }).press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Work" })).toBeFocused();
+  await expect(page.locator("#addStaffForm")).toBeHidden();
+  await page.getByRole("tab", { name: "Staff" }).click();
   const form = page.locator("#addStaffForm");
   for (const role of ["Operations", "Finance"]) await expect(form.getByRole("checkbox", { name: role })).not.toBeChecked();
   await expect(form.getByLabel("Reason")).toHaveValue("");
@@ -230,9 +238,9 @@ test("OPS: e-way bill cards copy the four details, link out safely, and record a
   for (const words of await page.locator(".tag").allTextContents()) expect(words).not.toContain("_");
 });
 
-test("FINANCE: both e-way bill cards say only OPS can check them", async ({ page }) => {
+test("FINANCE: neither e-way bill card is shown", async ({ page }) => {
   await signIn(page, phones.finance);
-  await expect(page.locator("#ewayBills").getByText("Only OPS can check e-way bills. You hold FINANCE.")).toBeVisible();
-  await expect(page.locator("#ewayMissing").getByText("Only OPS can check e-way bills. You hold FINANCE.")).toBeVisible();
+  await expect(page.locator("#ewayBills")).toBeHidden();
+  await expect(page.locator("#ewayMissing")).toBeHidden();
   await expect(page.locator("#jumpEwayBills")).toBeHidden();
 });

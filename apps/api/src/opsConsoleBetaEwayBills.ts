@@ -5,7 +5,7 @@
  * Copy follows docs/design-eway-bill/contract.md. One request, GET /ops/eway-bills, feeds both cards.
  */
 
-// Placed after the full-width staff card, so each of the two cards takes a whole row.
+// Placed after the full-width trip cancel card, so each of the two cards takes a whole row.
 export const ewayBillMarkup = `
     <section id="ewayBills" class="card span3" aria-labelledby="ewayBillsTitle">
       <div class="head"><h2 id="ewayBillsTitle">E-way bills to check</h2><span id="ewayBillsCount" class="caption"></span><div class="grow"></div><span id="ewayBillsUpdated" class="caption"></span><button id="ewayBillsReload" class="btn btn-quiet btn-sm" type="button">Reload</button></div>
@@ -43,6 +43,8 @@ async function loadEwayBills() {
   const allowed = can('eway_bill.check'), onlyOps = 'Only OPS can check e-way bills. You hold ' + inWords(principal.roles) + '.';
   const cards = [['ewayBills', 'e-way bills to check'], ['ewayMissing', 'shipments missing an e-way bill']];
   byId('ewayBillsReload').hidden = byId('ewayMissingReload').hidden = byId('jumpEwayBills').hidden = byId('jumpEwayMissing').hidden = !allowed;
+  // A card the role cannot act on is not shown. The server refuses the list and the check without eway_bill.check.
+  byId('ewayBills').hidden = byId('ewayMissing').hidden = !allowed;
   if (!allowed) {
     for (const [name] of cards) {
       byId(name + 'Count').textContent = byId(name + 'Updated').textContent = '';

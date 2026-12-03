@@ -28,6 +28,8 @@ export class FakeElement {
   onsubmit: Handler = null;
   oninput: Handler = null;
   onchange: Handler = null;
+  onkeydown: ((event: { key: string; preventDefault(): void }) => unknown) | null = null;
+  tabIndex = 0;
   private ownText = "";
   readonly tagName: string;
   private readonly page: FakePage;
@@ -107,6 +109,8 @@ export class FakePage {
   readonly requests: { method: string; path: string }[] = [];
   readonly session = new Map<string, string>();
   focused: FakeElement | null = null;
+  /** The address's #part. Set it before run() to open the page at that address. */
+  readonly location = { hash: "", reload() {} };
   nativeDialogs = 0;
   private inFlight = 0;
   private context: vm.Context | null = null;
@@ -166,7 +170,8 @@ export class FakePage {
       },
       confirm: () => { page.nativeDialogs += 1; return true; },
       alert: () => { page.nativeDialogs += 1; },
-      location: { reload() {} },
+      location: page.location,
+      history: { replaceState: (_state: unknown, _title: string, address: string) => { page.location.hash = String(address); } },
       URLSearchParams,
       setTimeout,
       clearTimeout,

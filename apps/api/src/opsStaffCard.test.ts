@@ -10,8 +10,9 @@ type Fixture = Awaited<ReturnType<typeof httpFixture>>;
 const submit = { preventDefault() {} };
 const codeShaped = /\b[a-z]+_[a-z_]+\b/;
 
-async function openAs(f: Fixture, token: string | undefined, path = "/admin"): Promise<FakePage> {
+async function openAs(f: Fixture, token: string | undefined, path = "/admin", hash = ""): Promise<FakePage> {
   const page = new FakePage(f.base);
+  page.location.hash = hash;
   if (token) page.session.set("navig8r_access", token);
   page.run(inlineScript(await (await fetch(f.base + path)).text()));
   await page.settle();
@@ -60,6 +61,22 @@ test("the redesigned page has no by-ID roles form, and Add staff comes before th
   assert.ok(html.indexOf('id="addStaffForm"') > 0 && html.indexOf('id="addStaffForm"') < html.indexOf('id="staffListBody"'));
   assert.match(html, /<select id="addStaffReason"[^>]*><option value="">Choose a reason<\/option><option value="NEW_STAFF">New staff<\/option><option value="ROLE_CHANGE">Role change<\/option><option value="STAFF_LEFT">Left NaviG8r<\/option><\/select>/);
   assert.equal(html.includes('id="addStaffADMIN"'), false, "Admin is given from the list, not the add form");
+});
+
+test("the page is two tabs, Work and Staff, with the staff card alone in Staff", async t => {
+  const f = await httpFixture(t);
+  const html = await (await fetch(f.base + "/admin")).text();
+  assert.match(html, /<div id="tabs" class="tabs" role="tablist" aria-label="[^"]+" hidden>/);
+  assert.match(html, /<button id="tabWork" class="tab" type="button" role="tab" aria-controls="workPanel" aria-selected="true">Work<\/button>/);
+  assert.match(html, /<button id="tabStaff" class="tab" type="button" role="tab" aria-controls="staffPanel" aria-selected="false" tabindex="-1">Staff<\/button>/);
+  const work = html.indexOf('id="workPanel"'), staff = html.indexOf('id="staffPanel"');
+  assert.ok(work > 0 && staff > work);
+  for (const id of ["carriers", "byId", "payments", "tripCancels", "ewayBills", "ewayMissing", "postedLoads"]) {
+    const at = html.indexOf(`<section id="${id}"`);
+    assert.ok(at > work && at < staff, `${id} is in Work`);
+  }
+  assert.ok(html.indexOf('<section id="staff"') > staff, "the staff card is in Staff");
+  assert.equal(html.includes('<a class="jump" href="#staff">'), false, "the Staff tab replaces the jump link");
 });
 
 test("an admin sees Add staff and the staff list; each row has its own ticks, reason and Save, with nothing chosen for them", async t => {
@@ -249,10 +266,89 @@ test("removing your own Admin redraws the page to what your roles now allow", as
   tick(row, "ADMIN", false);
   reasonOf(row).value = "ROLE_CHANGE";
   await page.click(page.visibleButton("Save roles", row)!);
-  assert.equal(page.byId("addStaffForm").hidden, true);
-  assert.equal(page.byId("staffOff").hidden, false);
-  assert.ok(page.byId("staffOff").textContent.includes("Only an admin can add or change NaviG8r staff. You hold OPS."));
+  assert.equal(page.byId("tabs").hidden, true, "no tab bar once Staff is gone");
+  assert.equal(page.byId("tabStaff").hidden, true);
+  assert.equal(page.byId("staffPanel").hidden, true);
+  assert.equal(page.byId("workPanel").hidden, false);
   assert.equal(page.byId("pageMessage").textContent, "Saved. You are no longer an admin, so the page now shows only what your roles allow.");
+});
+
+// Mirrors the server: carrier cards need kyc.verify (OPS), e-way bill cards need eway_bill.check (OPS), Staff needs
+// user.role_manage (ADMIN). Payments, trip cancel requests and the Load Board stay for every staff role: each shows
+// that role something to read, such as proof of delivery photos.
+const staffOnlyCards = ["tabStaff", "staffPanel"];
+const opsOnlyCards = ["carriers", "byId", "ewayBills", "ewayMissing", "jumpCarriers", "jumpEwayBills", "jumpEwayMissing"];
+const everyStaffCards = ["payments", "tripCancels", "postedLoads"];
+
+test("an admin gets a Work tab and a Staff tab; Work comes first and switching loads nothing", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.admin);
+  assert.equal(page.byId("tabs").hidden, false);
+  for (const id of ["workPanel", "staffPanel"]) assert.equal(page.byId(id).getAttribute("role"), "tabpanel", id);
+  for (const id of ["tabWork", "tabStaff"]) assert.equal(page.byId(id).hidden, false, id);
+  assert.equal(page.byId("tabWork").getAttribute("aria-selected"), "true");
+  assert.equal(page.byId("tabStaff").getAttribute("aria-selected"), "false");
+  assert.equal(page.byId("tabStaff").tabIndex, -1, "only the chosen tab is in the Tab order");
+  assert.equal(page.byId("workPanel").hidden, false);
+  assert.equal(page.byId("staffPanel").hidden, true);
+  for (const id of everyStaffCards) assert.equal(page.byId(id).hidden, false, id);
+  for (const id of ["carriers", "byId", "ewayBills", "ewayMissing"]) assert.equal(page.byId(id).hidden, true, `${id}: ADMIN alone cannot act on it`);
+
+  const asked = page.requests.length;
+  await page.click(page.byId("tabStaff"));
+  assert.equal(page.byId("staffPanel").hidden, false);
+  assert.equal(page.byId("workPanel").hidden, true);
+  assert.equal(page.byId("tabStaff").getAttribute("aria-selected"), "true");
+  assert.equal(page.byId("tabWork").getAttribute("aria-selected"), "false");
+  assert.equal(page.byId("tabStaff").tabIndex, 0);
+  assert.equal(page.byId("tabWork").tabIndex, -1);
+  assert.equal(page.location.hash, "#staff", "a reload opens the same tab");
+  assert.equal(page.requests.length, asked, "switching tabs asks the server for nothing");
+  assert.equal(page.byId("addStaffForm").hidden, false);
+
+  page.byId("tabs").onkeydown?.({ key: "ArrowRight", preventDefault() {} });
+  assert.equal(page.byId("workPanel").hidden, false, "the arrow keys wrap round");
+  assert.equal(page.focused, page.byId("tabWork"));
+  assert.equal(page.location.hash, "#work");
+  page.byId("tabs").onkeydown?.({ key: "End", preventDefault() {} });
+  assert.equal(page.focused, page.byId("tabStaff"));
+  assert.equal(page.byId("staffPanel").hidden, false);
+  page.byId("tabs").onkeydown?.({ key: "Home", preventDefault() {} });
+  assert.equal(page.focused, page.byId("tabWork"));
+  page.byId("tabs").onkeydown?.({ key: "ArrowLeft", preventDefault() {} });
+  assert.equal(page.focused, page.byId("tabStaff"));
+  assert.equal(page.requests.length, asked);
+});
+
+test("opening the page at #staff opens the Staff tab for an admin, and the Work tab for anyone else", async t => {
+  const f = await httpFixture(t);
+  const admin = await openAs(f, f.tokens.admin, "/admin", "#staff");
+  assert.equal(admin.byId("staffPanel").hidden, false);
+  assert.equal(admin.byId("workPanel").hidden, true);
+  assert.equal(admin.byId("tabStaff").getAttribute("aria-selected"), "true");
+  const ops = await openAs(f, f.tokens.ops, "/admin", "#staff");
+  assert.equal(ops.byId("staffPanel").hidden, true);
+  assert.equal(ops.byId("workPanel").hidden, false);
+});
+
+test("OPS gets no Staff tab and no tab bar, keeps every Work card it can act on, and never asks for the staff list", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.ops);
+  assert.equal(page.byId("tabs").hidden, true, "one tab is no tab bar");
+  for (const id of staffOnlyCards) assert.equal(page.byId(id).hidden, true, id);
+  assert.equal(page.byId("workPanel").hidden, false);
+  assert.equal(page.byId("workPanel").getAttribute("role"), null, "without a tab bar the work is not a tab panel");
+  for (const id of [...opsOnlyCards, ...everyStaffCards]) assert.equal(page.byId(id).hidden, false, id);
+  assert.equal(page.requests.some(request => request.path === "/v1/ops/staff"), false);
+});
+
+test("FINANCE sees no carrier or e-way bill cards and no Staff tab, and the page never asks for their lists", async t => {
+  const f = await httpFixture(t);
+  const page = await openAs(f, f.tokens.finance);
+  assert.equal(page.byId("tabs").hidden, true);
+  for (const id of [...staffOnlyCards, ...opsOnlyCards]) assert.equal(page.byId(id).hidden, true, id);
+  for (const id of everyStaffCards) assert.equal(page.byId(id).hidden, false, id);
+  for (const path of ["/v1/ops/staff", "/ops/compliance/pending", "/ops/eway-bills"]) assert.equal(page.requests.some(request => request.path === path), false, path);
 });
 
 test("someone who is not NaviG8r staff sees only the staff-only line and Sign out", async t => {
@@ -270,15 +366,6 @@ test("someone who is not NaviG8r staff sees only the staff-only line and Sign ou
     assert.equal(page.byId("signout").hidden, false);
     assert.deepEqual(page.requests.map(request => request.path).filter(path => path !== "/v1/auth/me"), [], "no lists are asked for");
   }
-});
-
-test("OPS sees the staff card as a short note, and the page never asks for the staff list", async t => {
-  const f = await httpFixture(t);
-  const page = await openAs(f, f.tokens.ops);
-  assert.equal(page.byId("addStaffForm").hidden, true);
-  assert.equal(page.byId("staffOff").hidden, false);
-  assert.equal(page.byId("staffOff").textContent, "Only an admin can add or change NaviG8r staff. You hold OPS.");
-  assert.equal(page.requests.some(request => request.path === "/v1/ops/staff"), false);
 });
 
 test("signing in with a number that has no account in the chosen country says to check the country", async t => {
