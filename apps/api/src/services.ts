@@ -522,7 +522,7 @@ export function hasCustomerMembership(store: Store, userId: string): boolean {
  * Grants OPS_ADMIN to the user with the given phone. The user must already have an account, and no shipper or
  * carrier membership: a second organisation would change what that person's app does. Creates the platform-ops org if needed.
  */
-export function grantOpsAdmin(store: Store, params: { phone: string; countryCode?: string }): OpsAdminEntry {
+export function grantOpsAdmin(store: Store, params: { phone: string; countryCode?: string }, consumeStaffWrite: () => void): OpsAdminEntry {
   requirePermission(store, "user.role_manage");
   const identity = normalizeOpsPhone(params.phone, params.countryCode);
   const user = [...store.users.values()].find((u) => phoneKeyForUser(u) === identity.key);
@@ -532,6 +532,8 @@ export function grantOpsAdmin(store: Store, params: { phone: string; countryCode
     });
   }
   if (hasCustomerMembership(store, user.id)) throw new AuthorizationError("staff_number_has_customer_account", 409);
+  // Counted only once every check has passed, so a refused add uses up none of the shared staff writes.
+  consumeStaffWrite();
   const org = getOrCreatePlatformOpsOrg(store);
   const key = membershipKey(user.id, org.id);
   const existing = store.memberships.get(key);
@@ -570,6 +572,7 @@ export function grantOpsAdmin(store: Store, params: { phone: string; countryCode
 export function revokeOpsAdmin(
   store: Store,
   params: { phone: string; countryCode?: string; actingUserId: string },
+  consumeStaffWrite: () => void,
 ): { revoked: boolean } {
   requirePermission(store, "user.role_manage", undefined, params.actingUserId);
   const identity = normalizeOpsPhone(params.phone, params.countryCode);
@@ -591,6 +594,8 @@ export function revokeOpsAdmin(
     });
   }
   assertAdminRemains(store, user.id, org.id, []);
+  // Counted only once every check has passed, so a refused removal uses up none of the shared staff writes.
+  consumeStaffWrite();
   store.membershipRoles.set(key, []);
   store.memberships.delete(key);
   recordAudit(store, "ROLE_REMOVED", "membership", key, "OPS", "REMOVED");

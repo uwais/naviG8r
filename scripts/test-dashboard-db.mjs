@@ -36,7 +36,7 @@ try {
     setInternalAccess(store, {
       userId: finance.userId,
       roles: ["ADMIN", "FINANCE"],
-    });
+    }, () => {});
   });
   await saveStoreToDatabase(store);
   const restored = await loadStoreFromDatabase();

@@ -144,6 +144,44 @@ test("one admin session gets at most 30 staff changes in ten minutes", async t =
   assert.equal(registeredWith(f, usStaff.phone), undefined);
 });
 
+test("an add refused for any reason does not count toward the 30 staff changes", async t => {
+  const f = await httpFixture(t);
+  registerCustomerUser(f.store, { fullName: "Synthetic Not Staff", phone: "8000000040" });
+  const left = registerCustomerUser(f.store, { fullName: "Synthetic Left", phone: "8000000042" }).user;
+  f.store.memberships.set(`${left.id}:${f.ops.orgId}`, { userId: left.id, orgId: f.ops.orgId, role: "OPS", createdAtUtcMs: 1, inactiveAtUtcMs: 1 });
+  const refusals = [
+    [{ ...usStaff, roles: ["SHIPPER"] }, "invalid_role"],
+    [{ ...usStaff, roles: ["ADMIN"] }, "admin_needs_existing_staff"],
+    [{ ...usStaff, countryCode: undefined }, "invalid_country_code"],
+    [{ fullName: "Synthetic Shipper A", phone: f.shipperA.user.phone, countryCode: "+91", roles: ["OPS"] }, "staff_number_has_customer_account"],
+    [{ fullName: "Synthetic OPS", phone: f.ops.user.phone, countryCode: "+91", roles: ["OPS"] }, "already_staff"],
+    [{ fullName: "Synthetic Wrong Name", phone: "8000000040", countryCode: "+91", roles: ["OPS"] }, "staff_name_mismatch"],
+    [{ fullName: "Synthetic Left", phone: "8000000042", countryCode: "+91", roles: ["OPS"] }, "membership_inactive"],
+  ] as const;
+  for (let i = 0; i < 31; i++) {
+    const [body, error] = refusals[i % refusals.length]!;
+    assert.equal((await f.request("/v1/ops/staff", "POST", body, f.tokens.admin, reason)).body.error, error);
+  }
+  assert.equal((await f.request("/v1/ops/staff", "POST", usStaff, f.tokens.admin, reason)).status, 201);
+});
+
+test("a role change refused for any reason does not count toward the 30 staff changes", async t => {
+  const f = await httpFixture(t);
+  f.store.users.set("synthetic-left", { id: "synthetic-left", phone: "8000000041", fullName: "Synthetic Left", createdAtUtcMs: 1 });
+  f.store.memberships.set(`synthetic-left:${f.ops.orgId}`, { userId: "synthetic-left", orgId: f.ops.orgId, role: "OPS", createdAtUtcMs: 1, inactiveAtUtcMs: 1 });
+  const refusals = [
+    [f.ops.user.id, ["SHIPPER"], "invalid_role"],
+    [f.shipperA.user.id, ["OPS"], "not_found"],
+    ["synthetic-left", ["OPS"], "membership_inactive"],
+    [f.admin.user.id, ["OPS"], "cannot_revoke_last_admin"],
+  ] as const;
+  for (let i = 0; i < 31; i++) {
+    const [userId, roles, error] = refusals[i % refusals.length]!;
+    assert.equal((await f.request(`/v1/ops/staff/${userId}`, "PUT", { roles }, f.tokens.admin, reason)).body.error, error);
+  }
+  assert.equal((await f.request(`/v1/ops/staff/${f.ops.user.id}`, "PUT", { roles: ["OPS"] }, f.tokens.admin, reason)).status, 200);
+});
+
 test("/admin/v2 shows the staff section to an admin, who adds someone from it; other staff never see it", async t => {
   const f = await httpFixture(t);
   const opsPage = await openAs(f, f.tokens.ops, "/admin/v2");

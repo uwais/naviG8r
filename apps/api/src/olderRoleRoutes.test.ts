@@ -114,3 +114,55 @@ test("/v1/roles on the platform organization does not count a change refused as 
   const saved = await f.request("/v1/roles", "POST", { userId: f.ops.user.id, orgId: f.ops.orgId, roles: ["OPS"] }, f.tokens.admin, roleChange);
   assert.equal(saved.status, 200);
 });
+
+type Refusal = readonly [path: string, method: string, body: unknown, error: string];
+
+/** Sends 31 refused requests, one more than the staff write limit, cycling through the given refusals. */
+async function refuseThirtyOneTimes(f: Awaited<ReturnType<typeof httpFixture>>, refusals: readonly Refusal[]) {
+  for (let i = 0; i < 31; i++) {
+    const [path, method, body, error] = refusals[i % refusals.length]!;
+    assert.equal((await f.request(path, method, body, f.tokens.admin, roleChange)).body.error, error, `${method} ${path}`);
+  }
+}
+
+test("/v1/ops/dashboard-access does not count a change it refuses", async t => {
+  const f = await httpFixture(t);
+  f.store.users.set("synthetic-left", { id: "synthetic-left", phone: "8000000036", fullName: "Synthetic Left", createdAtUtcMs: 1 });
+  f.store.memberships.set(`synthetic-left:${f.ops.orgId}`, { userId: "synthetic-left", orgId: f.ops.orgId, role: "OPS", createdAtUtcMs: 1, inactiveAtUtcMs: 1 });
+  await refuseThirtyOneTimes(f, [
+    ["/v1/ops/dashboard-access", "POST", { userId: "missing-user", roles: ["OPS"] }, "not_found"],
+    ["/v1/ops/dashboard-access", "POST", { userId: f.ops.user.id, roles: ["SHIPPER"] }, "invalid_role"],
+    ["/v1/ops/dashboard-access", "POST", { userId: "synthetic-left", roles: ["OPS"] }, "membership_inactive"],
+    ["/v1/ops/dashboard-access", "POST", { userId: f.shipperA.user.id, roles: ["OPS"] }, "staff_number_has_customer_account"],
+    ["/v1/ops/dashboard-access", "POST", { userId: f.admin.user.id, roles: ["OPS"] }, "cannot_revoke_last_admin"],
+  ]);
+  const saved = await f.request("/v1/ops/dashboard-access", "POST", { userId: f.ops.user.id, roles: ["OPS"] }, f.tokens.admin, roleChange);
+  assert.equal(saved.status, 200);
+});
+
+test("/v1/ops-admins does not count an add it refuses", async t => {
+  const f = await httpFixture(t);
+  const { user } = registerCustomerUser(f.store, { fullName: "Synthetic Ops Admin", phone: "8000000037" });
+  await refuseThirtyOneTimes(f, [
+    ["/v1/ops-admins", "POST", { phone: "123", countryCode: "+91" }, "invalid_phone"],
+    ["/v1/ops-admins", "POST", { phone: "8000000099", countryCode: "+91" }, "user_not_found"],
+    ["/v1/ops-admins", "POST", { phone: f.shipperA.user.phone, countryCode: "+91" }, "staff_number_has_customer_account"],
+  ]);
+  const saved = await f.request("/v1/ops-admins", "POST", { phone: user.phone, countryCode: "+91" }, f.tokens.admin, roleChange);
+  assert.equal(saved.status, 201);
+});
+
+test("/v1/ops-admins does not count a removal it refuses", async t => {
+  const f = await httpFixture(t);
+  const first = registerCustomerUser(f.store, { fullName: "Synthetic First Ops", phone: "8000000038" }).user;
+  const second = registerCustomerUser(f.store, { fullName: "Synthetic Second Ops", phone: "8000000039" }).user;
+  assert.equal((await f.request("/v1/ops-admins", "POST", { phone: first.phone, countryCode: "+91" }, f.tokens.admin, roleChange)).status, 201);
+  await refuseThirtyOneTimes(f, [
+    ["/v1/ops-admins/8000000099?countryCode=%2B91", "DELETE", undefined, "user_not_found"],
+    [`/v1/ops-admins/${f.shipperA.user.phone}?countryCode=%2B91`, "DELETE", undefined, "ops_admin_not_found"],
+    [`/v1/ops-admins/${first.phone}?countryCode=%2B91`, "DELETE", undefined, "cannot_revoke_last_ops_admin"],
+  ]);
+  assert.equal((await f.request("/v1/ops-admins", "POST", { phone: second.phone, countryCode: "+91" }, f.tokens.admin, roleChange)).status, 201);
+  const removed = await f.request(`/v1/ops-admins/${first.phone}?countryCode=%2B91`, "DELETE", undefined, f.tokens.admin, roleChange);
+  assert.equal(removed.status, 200);
+});
