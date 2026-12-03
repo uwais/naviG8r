@@ -40,6 +40,10 @@ test("adding a truck to an e-way bill is the shipper's alone: every carrier logi
   for (const subrole of ["OWNER_DRIVER", "OWNER", "DISPATCHER", "DRIVER", "CARRIER", "VIEWER", ""]) assert.equal(effectivePermissions(["CARRIER"], subrole).includes("eway_bill.add_truck"), false, subrole);
   assert.equal(effectivePermissions(["SHIPPER"], "VIEWER").includes("eway_bill.add_truck"), false);
 });
+test("accepting a booking is the carrier office's alone: a driver and unknown subroles get nothing", () => {
+  for (const subrole of ["OWNER_DRIVER", "OWNER", "DISPATCHER", "CARRIER"]) assert.equal(effectivePermissions(["CARRIER"], subrole).includes("carrier.offer_accept"), true, subrole);
+  for (const subrole of ["DRIVER", "VIEWER", ""]) assert.equal(effectivePermissions(["CARRIER"], subrole).includes("carrier.offer_accept"), false, subrole);
+});
 test("naming a trip's truck and driver is an allow-list too: the carrier office only", () => {
   for (const subrole of ["OWNER_DRIVER", "OWNER", "DISPATCHER", "CARRIER"]) assert.equal(effectivePermissions(["CARRIER"], subrole).includes("trip.assign"), true, subrole);
   for (const subrole of ["DRIVER", "VIEWER", ""]) assert.equal(effectivePermissions(["CARRIER"], subrole).includes("trip.assign"), false, subrole);

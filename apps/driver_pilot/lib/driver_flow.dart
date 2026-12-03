@@ -823,6 +823,14 @@ String get _waitingForShipperWords => DriverSession.carrierRole == "DRIVER"
   switch (booking["status"]) {
     case "PENDING_CARRIER_ACCEPT" when booking["readyToAccept"] == false:
       return (_waitingForShipperWords, NvStatusTone.info);
+    // Only the office accepts (owner decision, 3 Dec 2026), so a driver has nothing to do here.
+    case "PENDING_CARRIER_ACCEPT" when DriverSession.carrierRole == "DRIVER":
+      return (
+        onBookingScreen
+            ? "Waiting for your office to accept"
+            : "Waiting for your office",
+        NvStatusTone.info
+      );
     case "PENDING_CARRIER_ACCEPT":
       return (
         onBookingScreen ? "Waiting for you to accept" : "Waiting for you",
@@ -1996,8 +2004,8 @@ class _DriverShipmentDetailScreenState
   }
 
   /// A driver's view of one booking on their trip: who, where, the e-way bill, and the one thing to do now held
-  /// at the bottom. A driver may accept (the API lets them), except on a trip their office asked NaviG8r to cancel,
-  /// where the server refuses Accept and Confirm delivery, so both are off. No amounts.
+  /// at the bottom. Only the office accepts (owner decision, 3 Dec 2026), so a waiting booking has no button here.
+  /// On a trip the office asked NaviG8r to cancel, the server refuses Confirm delivery, so it is off. No amounts.
   Widget _driverView(Map<String, dynamic> s) {
     final status = s["status"]?.toString() ?? "";
     final statusWords = _bookingStatus(s, _trip, onBookingScreen: true);
@@ -2007,30 +2015,7 @@ class _DriverShipmentDetailScreenState
     // The driver did not ask and cannot withdraw, so this is not the office's sentence.
     const officeAskedToCancel = "Your office asked NaviG8r to cancel this trip.";
     final cancelRequested = _trip?["status"] == "CANCEL_REQUESTED";
-    final String? cannotAcceptReason;
-    if (!DriverSession.complianceApproved) {
-      cannotAcceptReason = "You can accept once NaviG8r approves your company.";
-    } else if (!AuthorizationSession.can("carrier.offer_accept")) {
-      cannotAcceptReason = "You cannot accept bookings. Ask your office.";
-    } else if (cancelRequested) {
-      cannotAcceptReason = officeAskedToCancel;
-    } else if (tripAlreadyStarted(_trip)) {
-      cannotAcceptReason = tripStartedAcceptSentence;
-    } else if (s["readyToAccept"] == false) {
-      // The server refuses it until the shipper finishes; a driver is not told why that is.
-      cannotAcceptReason = "Waiting for the shipper.";
-    } else {
-      cannotAcceptReason = null;
-    }
     final Widget? action = switch (status) {
-      "PENDING_CARRIER_ACCEPT" => NvButton(
-          label: "Accept booking",
-          loading: _accepting,
-          loadingLabel: "Accepting",
-          onPressed: cannotAcceptReason == null ? _accept : null,
-          disabledReason: cannotAcceptReason,
-          forDriver: true,
-          fullWidth: true),
       // As on the office booking screen: only once the trip is on the road, or when the trip could not be read.
       // On a trip the office asked to cancel it stays, held, with the reason.
       "BOOKED"
@@ -4073,7 +4058,7 @@ class _DriverActiveTripScreenState extends State<DriverActiveTripScreen> {
     );
   }
 
-  /// One stop under "All stops". It opens the booking, where a driver can still accept or confirm it.
+  /// One stop under "All stops". It opens the booking, where a driver can confirm it.
   Widget _stopCard(Map<String, dynamic> stop, Map<String, dynamic>? trip) {
     final status = _bookingStatus(stop, trip);
     final weight = _weightWords(stop);
@@ -4291,7 +4276,11 @@ class _DriverActiveTripScreenState extends State<DriverActiveTripScreen> {
     if (!DriverSession.complianceApproved) {
       return "NaviG8r has not approved your company yet.";
     }
-    if (_acceptedBookings.isEmpty) return "Accept a booking on this trip first.";
+    if (_acceptedBookings.isEmpty) {
+      return _forDriver
+          ? "Your office has not accepted a booking yet."
+          : "Accept a booking on this trip first.";
+    }
     // A driver only ever sees the trips they drive.
     if (!_forDriver && _nonEmpty(trip["assignedDriverUserId"]) == null) {
       return "Choose a driver first. Then start on loading day.";

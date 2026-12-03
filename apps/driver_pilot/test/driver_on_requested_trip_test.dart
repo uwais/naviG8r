@@ -1,5 +1,6 @@
-// A driver's booking on a trip their office asked NaviG8r to cancel: the server refuses Accept and Confirm
-// delivery, and the driver did not ask and cannot withdraw, so both are off with words that ask nothing of them.
+// A driver's booking on a trip their office asked NaviG8r to cancel: the server refuses Confirm delivery, and the
+// driver did not ask and cannot withdraw, so it is off with words that ask nothing of them. A driver never accepts
+// (owner decision, 3 Dec 2026), so a waiting booking has no Accept on any trip.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -24,7 +25,6 @@ CarrierServer _driverOn(String tripStatus) => signInToCarrierApp(CarrierServer(
 void main() {
   // Confirm delivery waits for the trip to start, as on the office booking screen (owner, 23 Oct 2026).
   for (final (path, label, workingTripStatus) in [
-    ('/driver/shipment/pending', 'Accept booking', 'OPEN'),
     ('/driver/shipment/booked', 'Confirm delivery', 'IN_PROGRESS'),
   ]) {
     testWidgets('$label is off on a requested trip, and says the office asked',
@@ -56,4 +56,15 @@ void main() {
       expect(find.text(_officeAsked), findsNothing);
     });
   }
+
+  testWidgets(
+      'a waiting booking on a requested trip has no Accept and asks nothing',
+      (tester) async {
+    final server = _driverOn('CANCEL_REQUESTED');
+    await mountCarrierApp(tester, '/driver/shipment/pending',
+        size: const Size(800, 3000));
+    expect(find.textContaining('Accept'), findsNothing);
+    expect(find.textContaining('Withdraw'), findsNothing);
+    expect(server.sent, isEmpty);
+  });
 }

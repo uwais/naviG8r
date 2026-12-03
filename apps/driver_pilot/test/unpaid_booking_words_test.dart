@@ -1,6 +1,6 @@
 // Owner, 28 Nov 2026: a booking the shipper has not paid for yet (readyToAccept false) reads the same on every
 // carrier screen. The office sees "Waiting for the shipper's payment", never an amount; a driver sees only
-// "Waiting for the shipper", with Accept off and that reason, and no payment words anywhere.
+// "Waiting for the shipper", with no Accept (only the office accepts, 3 Dec 2026), and no payment words anywhere.
 import 'package:driver_pilot/pilot_api.dart';
 import 'package:driver_pilot/plain_error_sentence.dart';
 import 'package:dio/dio.dart';
@@ -51,35 +51,16 @@ CarrierServer _signIn(String subrole, List<String> allowed) =>
 
 void main() {
   group('a driver on the trip', () {
-    testWidgets('the booking reads Waiting for the shipper and Accept is off',
+    testWidgets('the booking reads Waiting for the shipper and has no Accept',
         (tester) async {
       final server = _signIn('DRIVER', driverAllowed);
       await mountCarrierApp(tester, '/driver/shipment/unpaid',
           size: const Size(800, 3000));
       expect(find.text('Waiting for the shipper'), findsOneWidget);
-      expect(find.text('Waiting for the shipper.'), findsOneWidget,
-          reason: 'a disabled button always says why');
       expect(find.textContaining('Waiting for you'), findsNothing);
-      final accept = find.widgetWithText(FilledButton, 'Accept booking');
-      expect(tester.widget<FilledButton>(accept).onPressed, isNull);
+      expect(find.textContaining('Accept'), findsNothing);
       expect(screenWords(tester), isNot(contains(_paymentWords)));
-      await tester.tap(accept);
-      await tester.pumpAndSettle();
       expect(server.sent, isEmpty, reason: 'nothing is sent');
-    });
-
-    testWidgets('a booking the shipper has finished can still be accepted',
-        (tester) async {
-      _signIn('DRIVER', driverAllowed);
-      await mountCarrierApp(tester, '/driver/shipment/ready',
-          size: const Size(800, 3000));
-      expect(
-          tester
-              .widget<FilledButton>(
-                  find.widgetWithText(FilledButton, 'Accept booking'))
-              .onPressed,
-          isNotNull);
-      expect(find.text('Waiting for the shipper.'), findsNothing);
     });
 
     testWidgets('the trip screen lists it as Waiting for the shipper',
@@ -88,8 +69,8 @@ void main() {
       await mountCarrierApp(tester, '/driver/trip/trip-a/active',
           size: const Size(800, 3000));
       expect(find.text('Waiting for the shipper'), findsOneWidget);
-      expect(find.text('Waiting for you'), findsOneWidget,
-          reason: 'only the booking the shipper finished waits for the driver');
+      expect(find.text('Waiting for your office'), findsOneWidget,
+          reason: 'the booking the shipper finished waits for the office');
       expect(screenWords(tester), isNot(contains(_paymentWords)));
     });
   });

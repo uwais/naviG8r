@@ -16,14 +16,13 @@ import 'package:go_router/go_router.dart';
 import 'carrier_fixtures.dart';
 import 'mock_api.dart';
 
-/// What the server lets a DRIVER do (api/rbac.ts): no payment.read, no trip.assign. No carrier login has
-/// eway_bill.add_truck; the shipper adds the truck.
+/// What the server lets a DRIVER do (api/rbac.ts): no payment.read, no trip.assign, no carrier.offer_accept.
+/// No carrier login has eway_bill.add_truck; the shipper adds the truck.
 const driverAllowed = [
   'organization.profile.read',
   'load.read',
   'trip.publish',
   'load.status_update',
-  'carrier.offer_accept',
   'pod.upload',
   'kyc.status_read',
   'conversation.read',

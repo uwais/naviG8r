@@ -53,6 +53,8 @@ export function effectivePermissions(roles: Role[], subrole: string): string[] {
     if (p === "eway_bill.add_truck") return ["CUSTOMER_ADMIN", "CUSTOMER_MEMBER", "SHIPPER"].includes(subrole);
     // Naming a trip's truck and driver is the carrier office's job; a driver only reads it.
     if (p === "trip.assign") return ["OWNER_DRIVER", "OWNER", "DISPATCHER", "CARRIER"].includes(subrole);
+    // Only the carrier office accepts a booking; a hired driver does not (owner decision, 3 Dec 2026).
+    if (p === "carrier.offer_accept") return ["OWNER_DRIVER", "OWNER", "DISPATCHER", "CARRIER"].includes(subrole);
     if (p === "bank_account.create_token") return ["OWNER_DRIVER", "OWNER"].includes(subrole);
     // The people who set bank details also set the transporter ID shippers put on the e-way bill (16 Oct 2026).
     if (p === "transporter_id.write") return ["OWNER_DRIVER", "OWNER"].includes(subrole);

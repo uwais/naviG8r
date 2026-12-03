@@ -102,7 +102,7 @@ void main() {
       '/driver/trip/trip-open/active': 'Start trip',
       '/driver/trip/trip-done/active': 'All stops',
       '/driver/trip/trip-moving/eway-bills': 'E-way bills',
-      '/driver/shipment/pending': 'Accept booking',
+      '/driver/shipment/pending': 'Waiting for your office to accept',
       '/driver/shipment/booked': 'Confirm delivery',
       '/driver/shipment/released': 'Delivery confirmed',
       '/driver/shipment/delivered': 'Delivered',

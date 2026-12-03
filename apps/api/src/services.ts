@@ -1960,7 +1960,7 @@ export function acceptCarrierShipment(
   if (tripStatus === "IN_PROGRESS" || tripStatus === "COMPLETED") {
     throw new ApiError("trip_already_started", { detail: "This trip is already on the way, so it cannot take this booking." }, 409);
   }
-  // The same words for the office and its drivers: a driver did not ask and cannot withdraw.
+  // Words that name no one, kept from when a driver could accept too (until 3 Dec 2026).
   if (tripStatus === "CANCEL_REQUESTED") {
     throw new ApiError("trip_cancel_requested", { detail: "This trip's carrier asked NaviG8r to cancel it, so it cannot take this booking now." }, 409);
   }
