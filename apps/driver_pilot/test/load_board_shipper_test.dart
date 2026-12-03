@@ -413,6 +413,24 @@ void main() {
           reason: 'only the latest refusal shows');
     });
 
+    testWidgets('a last pickup day too far ahead shows under the last pickup day',
+        (tester) async {
+      final server = await searchWithNothingFound(tester);
+      await tapButton(tester, 'Post a load');
+      server.answer('/v1/posted-loads',
+          {'error': 'latest_pickup_too_far_ahead'}, 400);
+      await tester.tap(find.text('Post load'));
+      await tester.pumpAndSettle();
+      const sentence = 'Choose a last pickup day within a year.';
+      expect(find.text(sentence), findsOneWidget);
+      expect(
+          tester.getTopLeft(find.text(sentence)).dy >
+              tester.getTopLeft(find.text('Last pickup day')).dy,
+          isTrue,
+          reason: 'under the last pickup day');
+      expect(find.byType(NvMessage), findsNothing);
+    });
+
     testWidgets(
         'the pickup day pickers run from today to one year ahead, with no limit on the window',
         (tester) async {

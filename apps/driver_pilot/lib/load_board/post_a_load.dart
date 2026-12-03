@@ -103,6 +103,10 @@ String townToPost(SearchedPlace place) {
         _Field.lastDay,
         "The last pickup day must be on or after the first."
       ),
+    "latest_pickup_too_far_ahead" => (
+        _Field.lastDay,
+        "Choose a last pickup day within a year."
+      ),
     "invalid_from" => (_Field.fromTown, "Type the pickup town only, like Pune."),
     "invalid_to" => (_Field.toTown, "Type the drop town only, like Mumbai."),
     "invalid_weightKg" => (_Field.weight, "Check the weight."),
