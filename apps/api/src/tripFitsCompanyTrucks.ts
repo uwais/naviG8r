@@ -1,7 +1,7 @@
 /**
- * Whether a carrier's trucks can carry a trip (owner, 3 Dec 2026). Adding a trip needs one active truck of the same
- * size or bigger that carries at least the trip's kilograms; naming a truck for a trip needs that truck to carry
- * them. Shippers book by the trip's size and kilograms, so a trip no truck can carry was priced and booked wrongly.
+ * Whether a carrier's trucks can carry a trip (owner, 3 Dec 2026). Adding a trip needs one active truck of the trip's
+ * own size that carries at least its kilograms: the sizes offered are the sizes of the company's own trucks (owner,
+ * round 6). Naming a truck for a trip needs that truck to carry the kilograms. Shippers book and pay by the trip's size.
  */
 import { ApiError } from "./services.ts";
 import { isActiveEntity } from "./softDelete.ts";
@@ -9,35 +9,28 @@ import { unfinishedTripsOfTruck } from "./tripAssignmentRules.ts";
 import type { Store } from "./store.ts";
 import type { AnchorTrip, Vehicle, VehicleClass } from "./types.ts";
 
-const SIZES_SMALLEST_FIRST: readonly string[] = ["SMALL", "MEDIUM", "LARGE"];
 const SIZE_WORDS: Record<VehicleClass, string> = { SMALL: "Small", MEDIUM: "Medium", LARGE: "Large" };
 
 /** "1,00,000 kg", grouped as the app shows weights. */
 export const kilogramsLabel = (kilograms: number) => `${kilograms.toLocaleString("en-IN")} kg`;
 
-const sizeRank = (size: string) => SIZES_SMALLEST_FIRST.indexOf(size);
-
 export function requireTruckForNewTrip(store: Store, carrierId: string, tripSize: unknown, tripCapacityKg: number): void {
-  if (typeof tripSize !== "string" || sizeRank(tripSize) < 0) {
+  if (typeof tripSize !== "string" || !Object.hasOwn(SIZE_WORDS, tripSize)) {
     throw new ApiError("invalid_vehicleClass", { detail: "Choose a truck size.", field: "vehicleClass" });
   }
   const trucks = [...store.vehicles.values()].filter((truck) => truck.orgId === carrierId && isActiveEntity(truck));
   if (trucks.length === 0) {
     throw new ApiError("company_has_no_trucks", { detail: "Add a truck before adding a trip. To add a truck, invite its driver from Profile." }, 409);
   }
-  const bigEnough = trucks.filter((truck) => sizeRank(truck.vehicleClass) >= sizeRank(tripSize));
-  if (bigEnough.some((truck) => truck.capacityKg >= tripCapacityKg)) return;
-  // Named so the office can lower the kilograms to what a truck of this size can carry. With none of this size or
-  // bigger, the biggest size is named instead, so the office can lower the size.
-  const biggest = bigEnough.length > 0
-    ? bigEnough.reduce((most, truck) => (truck.capacityKg > most.capacityKg ? truck : most))
-    : trucks.reduce((bigger, truck) => {
-      const bySize = sizeRank(truck.vehicleClass) - sizeRank(bigger.vehicleClass);
-      return bySize > 0 || (bySize === 0 && truck.capacityKg > bigger.capacityKg) ? truck : bigger;
-    });
-  throw new ApiError("no_truck_fits_trip", {
-    detail: `None of your trucks can carry this. Your biggest truck is a ${SIZE_WORDS[biggest.vehicleClass]} truck that carries ${kilogramsLabel(biggest.capacityKg)}.`,
-  }, 409);
+  const sizeWord = SIZE_WORDS[tripSize as VehicleClass];
+  const sameSize = trucks.filter((truck) => truck.vehicleClass === tripSize);
+  if (sameSize.length === 0) {
+    throw new ApiError("no_truck_fits_trip", { detail: `You have no ${sizeWord} truck. Choose a size you have.`, field: "vehicleClass" }, 409);
+  }
+  const mostKilograms = Math.max(...sameSize.map((truck) => truck.capacityKg));
+  if (mostKilograms >= tripCapacityKg) return;
+  const limit = kilogramsLabel(mostKilograms);
+  throw new ApiError("no_truck_fits_trip", { detail: `Your biggest ${sizeWord} truck carries ${limit}. Enter ${limit} or less.`, field: "capacityKg" }, 409);
 }
 
 export function requireTruckCarriesTrip(truck: Vehicle, trip: AnchorTrip): void {

@@ -5676,27 +5676,27 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
   static int _sizeRank(Object? size) =>
       _truckSizes.indexWhere((choice) => choice.value == size);
 
-  /// The sizes up to the company's biggest truck; all three when its trucks are unknown or it has none.
+  /// Only the sizes of the company's own trucks (owner, round 6); all three when its trucks are unknown or it has none.
   List<NvChoice<String>> get _sizesOffered {
     final trucks = _trucks;
     if (trucks == null || trucks.isEmpty) return _truckSizes;
-    final biggestRank = trucks
-        .map((truck) => _sizeRank(truck.size))
-        .reduce((a, b) => a > b ? a : b);
-    return _truckSizes.sublist(0, biggestRank + 1);
+    return [
+      for (final choice in _truckSizes)
+        if (trucks.any((truck) => truck.size == choice.value)) choice,
+    ];
   }
 
-  /// A truck of the chosen size or bigger can carry the trip, as the server checks.
+  /// Only a truck of the chosen size can carry the trip, as the server checks.
   String? get _biggestTruckHint {
     final trucks = _trucks;
     final size = _truckSize;
     if (trucks == null || size == null) return null;
-    final fitting = trucks
-        .where((truck) => _sizeRank(truck.size) >= _sizeRank(size))
-        .map((truck) => truck.capacityKg);
-    if (fitting.isEmpty) return null;
-    final biggestKg = fitting.reduce((a, b) => a > b ? a : b);
-    return "Your biggest truck for this size carries ${formatKg(biggestKg)}.";
+    final sameSize =
+        trucks.where((truck) => truck.size == size).map((truck) => truck.capacityKg);
+    if (sameSize.isEmpty) return null;
+    final biggestKg = sameSize.reduce((a, b) => a > b ? a : b);
+    final sizeWord = _truckSizes[_sizeRank(size)].label;
+    return "Your biggest $sizeWord truck carries ${formatKg(biggestKg)}.";
   }
 
   @override
@@ -5983,7 +5983,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
               ),
               if (_sizesOffered.length < _truckSizes.length) ...[
                 const SizedBox(height: NvSpace.s2),
-                const Text("Only sizes your trucks can carry are shown.",
+                const Text("Only the sizes of your trucks are shown.",
                     style: NvText.caption),
               ],
               gap,

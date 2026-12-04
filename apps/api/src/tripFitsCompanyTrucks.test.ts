@@ -22,38 +22,48 @@ function addTruck(f: Fixture, vehicleClass: VehicleClass, capacityKg: number, id
 
 const tripCount = (f: Fixture) => f.store.anchorTrips.size;
 
-test("a trip bigger than every truck is refused, naming the biggest truck; nothing is published", async t => {
+test("a trip of a size the company has no truck of is refused, whatever its kilograms; nothing is published", async t => {
   const f = await httpFixture(t);
   const before = tripCount(f);
-  for (const [size, kg] of [["LARGE", 10_000], ["MEDIUM", 5000], ["LARGE", 500]] as const) {
+  for (const [size, kg] of [["LARGE", 10_000], ["SMALL", 500], ["LARGE", 500]] as const) {
     const refused = await f.request(publishRoute, "POST", lane(f, size, kg), f.tokens.carrierA);
+    const sizeWord = size === "LARGE" ? "Large" : "Small";
     assert.deepEqual(
-      [refused.status, refused.body.error, refused.body.detail],
-      [409, "no_truck_fits_trip", "None of your trucks can carry this. Your biggest truck is a Medium truck that carries 1,000 kg."],
+      [refused.status, refused.body.error, refused.body.detail, refused.body.field],
+      [409, "no_truck_fits_trip", `You have no ${sizeWord} truck. Choose a size you have.`, "vehicleClass"],
       `${size} ${kg}`,
     );
   }
   assert.equal(tripCount(f), before);
-
-  addTruck(f, "SMALL", 100_000);
-  const grouped = await f.request(publishRoute, "POST", lane(f, "LARGE", 2000), f.tokens.carrierA);
-  assert.equal(grouped.body.detail, "None of your trucks can carry this. Your biggest truck is a Medium truck that carries 1,000 kg.",
-    "with no truck of the trip's size or bigger, the biggest size is named");
-  f.store.vehicles.set(f.carrierA.vehicle.id, markInactive(f.store.vehicles.get(f.carrierA.vehicle.id)!, Date.now(), "TEST"));
-  const indianGrouping = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 500), f.tokens.carrierA);
-  assert.equal(indianGrouping.body.detail, "None of your trucks can carry this. Your biggest truck is a Small truck that carries 1,00,000 kg.");
 });
 
-test("a truck of the same size or bigger with enough kilograms fits: a Large truck carries a Medium trip", async t => {
+test("a trip heavier than every truck of its size is refused, naming that size's biggest truck", async t => {
+  const f = await httpFixture(t);
+  const before = tripCount(f);
+  const refused = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 5000), f.tokens.carrierA);
+  assert.deepEqual(
+    [refused.status, refused.body.error, refused.body.detail, refused.body.field],
+    [409, "no_truck_fits_trip", "Your biggest Medium truck carries 1,000 kg. Enter 1,000 kg or less.", "capacityKg"],
+  );
+  assert.equal(tripCount(f), before);
+  addTruck(f, "MEDIUM", 50_000);
+  const grouped = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 60_000), f.tokens.carrierA);
+  assert.equal(grouped.body.detail, "Your biggest Medium truck carries 50,000 kg. Enter 50,000 kg or less.");
+});
+
+test("only a truck of the trip's own size counts: a Large truck does not make a Medium or Small trip possible", async t => {
   const f = await httpFixture(t);
   addTruck(f, "LARGE", 5000);
-  for (const [size, kg] of [["MEDIUM", 5000], ["SMALL", 3000], ["LARGE", 5000], ["MEDIUM", 1000]] as const) {
+  for (const [size, kg] of [["MEDIUM", 1000], ["LARGE", 5000], ["LARGE", 100]] as const) {
     const published = await f.request(publishRoute, "POST", lane(f, size, kg), f.tokens.carrierA);
     assert.equal(published.status, 201, `${size} ${kg}`);
     assert.deepEqual([published.body.trip.vehicleClass, published.body.trip.capacityKg], [size, kg]);
   }
-  const tooHeavy = await f.request(publishRoute, "POST", lane(f, "LARGE", 5001), f.tokens.carrierA);
-  assert.equal(tooHeavy.body.detail, "None of your trucks can carry this. Your biggest truck is a Large truck that carries 5,000 kg.");
+  const mediumOnLarge = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 5000), f.tokens.carrierA);
+  assert.equal(mediumOnLarge.body.detail, "Your biggest Medium truck carries 1,000 kg. Enter 1,000 kg or less.",
+    "the Large truck's 5,000 kg does not count for a Medium trip");
+  const small = await f.request(publishRoute, "POST", lane(f, "SMALL", 100), f.tokens.carrierA);
+  assert.equal(small.body.detail, "You have no Small truck. Choose a size you have.");
 });
 
 test("a size that is not Small, Medium or Large is refused", async t => {
@@ -71,7 +81,7 @@ test("a deleted truck does not count, and a company with no trucks is told to ad
   const largeId = addTruck(f, "LARGE", 10_000);
   f.store.vehicles.set(largeId, markInactive(f.store.vehicles.get(largeId)!, Date.now(), "TEST"));
   const refused = await f.request(publishRoute, "POST", lane(f, "LARGE", 10_000), f.tokens.carrierA);
-  assert.deepEqual([refused.status, refused.body.detail], [409, "None of your trucks can carry this. Your biggest truck is a Medium truck that carries 1,000 kg."]);
+  assert.deepEqual([refused.status, refused.body.detail], [409, "You have no Large truck. Choose a size you have."]);
 
   f.store.vehicles.set(f.carrierA.vehicle.id, markInactive(f.store.vehicles.get(f.carrierA.vehicle.id)!, Date.now(), "TEST"));
   const before = tripCount(f);
@@ -92,11 +102,11 @@ test("Ops adding a trip for a carrier meets the same rule", async t => {
   assert.equal(fits.status, 201);
 });
 
-/** Carrier A becomes a fleet with a driver on a Large 10,000 kg truck, and adds a Medium 5,000 kg trip. */
+/** Carrier A becomes a fleet with a driver on a Large 10,000 kg truck, and adds a Large 5,000 kg trip. */
 async function fleetWithBigTrip(f: Fixture) {
   registerCustomerUser(f.store, { fullName: "Synthetic Driver One", phone: "8000000013" });
   const hired = inviteCarrierDriver(f.store, f.carrierA.user.id, { orgId: f.carrierA.org.id, phone: "8000000013", role: "DRIVER", vehicleRegistrationNumber: "KA01AB1234", vehicleClass: "LARGE", vehicleCapacityKg: 10_000 });
-  const published = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 5000), f.tokens.carrierA);
+  const published = await f.request(publishRoute, "POST", lane(f, "LARGE", 5000), f.tokens.carrierA);
   assert.equal(published.status, 201);
   return { driverUserId: hired.user.id, bigTruckId: hired.vehicle.id, tripId: published.body.trip.id as string };
 }
@@ -188,15 +198,13 @@ test("an owner cannot lower a truck's kilograms below an unfinished trip it is n
   assert.equal((await editKilograms(500)).status, 200, "a finished trip holds nothing");
 });
 
-test("the refusal names the truck with the most kilograms of the trip's size or bigger", async t => {
+test("the refusal names the truck of the trip's size with the most kilograms", async t => {
   const f = await httpFixture(t);
   addTruck(f, "MEDIUM", 8000);
-  addTruck(f, "LARGE", 5000);
+  addTruck(f, "LARGE", 50_000);
   const refused = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 9000), f.tokens.carrierA);
-  assert.equal(refused.body.detail, "None of your trucks can carry this. Your biggest truck is a Medium truck that carries 8,000 kg.",
-    "a Medium trip can lower to 8,000 kg, not only to the Large truck's 5,000 kg");
-  const large = await f.request(publishRoute, "POST", lane(f, "LARGE", 6000), f.tokens.carrierA);
-  assert.equal(large.body.detail, "None of your trucks can carry this. Your biggest truck is a Large truck that carries 5,000 kg.");
+  assert.equal(refused.body.detail, "Your biggest Medium truck carries 8,000 kg. Enter 8,000 kg or less.",
+    "the 8,000 kg Medium truck, not the 1,000 kg one or the Large one");
 });
 
 test("kilograms are grouped the Indian way", () => {

@@ -26,10 +26,10 @@ List<String> sizeButtons(WidgetTester tester) => tester
     .map((chip) => (chip.label as Text).data!)
     .toList();
 
-String hintFor(String kilograms) =>
-    'Your biggest truck for this size carries $kilograms.';
+String hintFor(String size, String kilograms) =>
+    'Your biggest $size truck carries $kilograms.';
 
-const onlySomeSizes = 'Only sizes your trucks can carry are shown.';
+const onlySomeSizes = 'Only the sizes of your trucks are shown.';
 
 Future<void> chooseSize(WidgetTester tester, String size) async {
   await tester.tap(find.widgetWithText(ChoiceChip, size));
@@ -41,26 +41,26 @@ void main() {
   tearDown(DriverSession.clearCarrierCache);
 
   testWidgets(
-      'two Medium trucks: Small and Medium only, and the biggest truck for the size under Capacity',
+      'two Medium trucks: Medium only, and the biggest Medium truck under Capacity',
       (tester) async {
     final server = signInWith(Server(
         allowed: ownerAllowed,
         fleetAnswer: fleetOf([truck('MEDIUM', 1000), truck('MEDIUM', 800)])));
     await mount(tester, const DriverPublishTripScreen(),
         size: const Size(800, 3000));
-    expect(sizeButtons(tester), ['Small', 'Medium'],
-        reason: 'hand test: no Large button for a company with no Large truck');
+    expect(sizeButtons(tester), ['Medium'],
+        reason: 'hand test: only the sizes of the trucks on Profile');
     expect(find.text(onlySomeSizes), findsOneWidget,
-        reason: 'the office is told why Large is missing');
-    expect(find.textContaining('Your biggest truck'), findsNothing,
+        reason: 'the office is told why Small and Large are missing');
+    expect(find.textContaining('Your biggest'), findsNothing,
         reason: 'no hint until a size is chosen');
     await chooseSize(tester, 'Medium');
-    expect(find.text(hintFor('1,000 kg')), findsOneWidget);
+    expect(find.text(hintFor('Medium', '1,000 kg')), findsOneWidget);
     expect(server.fleetLoads, 1, reason: 'the fleet loads once');
   });
 
   testWidgets(
-      'the hint counts trucks of the chosen size or bigger, in Indian grouping',
+      'the hint counts only trucks of the chosen size, in Indian grouping',
       (tester) async {
     signInWith(Server(
         allowed: ownerAllowed,
@@ -75,10 +75,10 @@ void main() {
     expect(find.text(onlySomeSizes), findsNothing,
         reason: 'every size shows, so nothing is hidden');
     await chooseSize(tester, 'Small');
-    expect(find.text(hintFor('1,00,000 kg')), findsOneWidget,
-        reason: 'a Large truck can carry a Small trip');
+    expect(find.text(hintFor('Small', '750 kg')), findsOneWidget,
+        reason: 'the Large truck does not count for a Small trip');
     await chooseSize(tester, 'Large');
-    expect(find.text(hintFor('1,00,000 kg')), findsOneWidget);
+    expect(find.text(hintFor('Large', '1,00,000 kg')), findsOneWidget);
   });
 
   testWidgets(
@@ -93,7 +93,7 @@ void main() {
         reason: 'a truck with no kg is left out, not read as 0 kg');
     expect(find.text(onlySomeSizes), findsNothing);
     await chooseSize(tester, 'Small');
-    expect(find.textContaining('Your biggest truck'), findsNothing);
+    expect(find.textContaining('Your biggest'), findsNothing);
   });
 
   testWidgets(
@@ -109,7 +109,7 @@ void main() {
     await mount(tester, const DriverPublishTripScreen(),
         size: const Size(800, 3000));
     expect(server.fleetLoads, 1);
-    expect(sizeButtons(tester), ['Small', 'Medium']);
+    expect(sizeButtons(tester), ['Medium']);
     expect(find.text(onlySomeSizes), findsOneWidget);
   });
 
@@ -121,7 +121,7 @@ void main() {
         size: const Size(800, 3000));
     expect(sizeButtons(tester), ['Small', 'Medium', 'Large']);
     await chooseSize(tester, 'Large');
-    expect(find.textContaining('Your biggest truck'), findsNothing);
+    expect(find.textContaining('Your biggest'), findsNothing);
     final capacity = find.descendant(
         of: find.widgetWithText(Column, 'Capacity'),
         matching: find.byType(TextField));
@@ -139,7 +139,7 @@ void main() {
     expect(server.fleetLoads, 0);
     expect(sizeButtons(tester), ['Small', 'Medium', 'Large']);
     await chooseSize(tester, 'Medium');
-    expect(find.textContaining('Your biggest truck'), findsNothing);
+    expect(find.textContaining('Your biggest'), findsNothing);
   });
 
   testWidgets(
@@ -154,7 +154,7 @@ void main() {
         .answer();
     await mount(tester, const DriverPublishTripScreen(key: ValueKey('second')),
         size: const Size(800, 3000));
-    expect(sizeButtons(tester), ['Small', 'Medium']);
+    expect(sizeButtons(tester), ['Medium']);
     // Back with every size showing, the draft shows whether Large was still held.
     await mount(tester, const SizedBox());
     Server(allowed: ownerAllowed, fleetFails: true).answer();
@@ -175,7 +175,7 @@ void main() {
         size: const Size(800, 3000));
     expect(sizeButtons(tester), ['Small', 'Medium', 'Large']);
     await chooseSize(tester, 'Small');
-    expect(find.textContaining('Your biggest truck'), findsNothing);
+    expect(find.textContaining('Your biggest'), findsNothing);
   });
 
   testWidgets(
@@ -199,8 +199,8 @@ void main() {
         of: find.widgetWithText(Column, 'Capacity'),
         matching: find.byType(TextField));
     expect(tester.widget<TextField>(capacity.first).controller!.text, '800');
-    expect(sizeButtons(tester), ['Small', 'Medium']);
+    expect(sizeButtons(tester), ['Medium']);
     await chooseSize(tester, 'Medium');
-    expect(find.text(hintFor('1,000 kg')), findsOneWidget);
+    expect(find.text(hintFor('Medium', '1,000 kg')), findsOneWidget);
   });
 }
