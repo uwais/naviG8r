@@ -7,6 +7,7 @@ import { ApiError, tripWithCarrierDisplay } from "./services.ts";
 import { EWAY_BILL_TRUCK_CHANGED_EVENT, markShipmentNoticesRead, notifyShipperTruckChanged } from "./notifications.ts";
 import { isActiveEntity } from "./softDelete.ts";
 import { assignedTruckNumber, portalTruckNumber } from "./tripAssignmentRules.ts";
+import { requireTruckCarriesTrip } from "./tripFitsCompanyTrucks.ts";
 import type { Store } from "./store.ts";
 import type { AnchorTrip } from "./types.ts";
 
@@ -36,6 +37,7 @@ export function assignTrip(store: Store, tripId: string, input: Record<string, u
   if (!vehicle || !isActiveEntity(vehicle) || vehicle.orgId !== trip.carrierId) {
     throw new ApiError("invalid_trip_assignment", { detail: "Choose a truck from your own fleet.", field: "vehicleId" });
   }
+  requireTruckCarriesTrip(vehicle, trip);
   const chosenDriver = input.driverUserId;
   const driverUserId = typeof chosenDriver === "string" ? chosenDriver : "";
   if (!drivesForCarrier(store, driverUserId, trip.carrierId)) {
@@ -72,13 +74,13 @@ function tellShippersTheTruckChanged(store: Store, trip: AnchorTrip): void {
 
 /** The pickers' choices for the caller's own carrier. Names only: no phone numbers leave the server here. */
 export function carrierFleet(store: Store): {
-  vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string }>;
+  vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string; capacityKg: number }>;
   drivers: Array<{ userId: string; displayName: string }>;
 } {
   const carrierId = requirePermission(store, "trip.assign").organizationId;
   const vehicles = [...store.vehicles.values()]
     .filter((vehicle) => vehicle.orgId === carrierId && isActiveEntity(vehicle))
-    .map((vehicle) => ({ id: vehicle.id, registrationNumber: vehicle.registrationNumber, vehicleClass: vehicle.vehicleClass }))
+    .map((vehicle) => ({ id: vehicle.id, registrationNumber: vehicle.registrationNumber, vehicleClass: vehicle.vehicleClass, capacityKg: vehicle.capacityKg }))
     .sort((a, b) => a.registrationNumber.localeCompare(b.registrationNumber));
   const drivers = [...store.memberships.values()]
     .filter((membership) => membership.orgId === carrierId && drivesForCarrier(store, membership.userId, carrierId))

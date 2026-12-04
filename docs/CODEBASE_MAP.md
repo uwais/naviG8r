@@ -64,6 +64,12 @@ the Trips tab. `test/office_tabs_test.dart` covers the tabs and both buttons.
 Used by Search by route (`shipper/find_a_lane.dart`), Book this trip (`shipper/book_a_lane.dart`), Add trip
 (`DriverPublishTripScreen` in `driver_flow.dart`) and the older publish screen in `main.dart`.
 
+### A trip fits the company's trucks (3 Dec 2026)
+
+| File | What it does |
+|---|---|
+| `apps/api/src/tripFitsCompanyTrucks.ts` | Refuses a new trip that no active truck of the company can carry (same size or bigger, enough kg), and a truck named for a trip that carries less than the trip offers. Called from `publishAnchorTripAsPilotDriver` and `truckToNameWhileAccepting` (`services.ts`) and `assignTrip` (`tripAssignment.ts`). Tests: `tripFitsCompanyTrucks.test.ts` |
+
 ## Entry points
 
 - API server: `apps/api/src/index.ts`, which calls `createApp` in `httpServer.ts`.
@@ -146,6 +152,8 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
   (`indiaToday`, as the shipper's alert words it) and refuses any other day with `trip_leaves_outside_pickup_days`,
   which carries the load's `earliestPickupDate` and `latestPickupDate` for the app's sentence. Only the leaving day is
   checked, not `windowEnd`; the app's two date pickers (`_chooseDay` in `driver_flow.dart`) offer only the pickup days.
+- **`tripFitsCompanyTrucks.ts` and `services.ts` import each other.** It works because `ApiError` is only used when a
+  function runs. Using anything from `services.ts` at the top level of that file would fail at start-up.
 - **A posted load's town is letters only** (`TOWN_NAME` in `postedLoadInput.ts`): any script, spaces, dots,
   apostrophes and hyphens. Carriers see it on the board and in alerts, so digits and commas are refused with
   `invalid_from` or `invalid_to`. The app fills the box from the pin's Google address (`townToPost` in
