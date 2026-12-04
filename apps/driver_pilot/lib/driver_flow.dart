@@ -5595,6 +5595,8 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
   DateTime? _firstLeavingDay;
   DateTime? _lastLeavingDay;
   String? _truckSize;
+  // The company's trucks from the fleet list; null when it has not loaded or this login cannot read it.
+  List<({String size, int capacityKg})>? _trucks;
   final _room = TextEditingController();
   bool _submitting = false;
   bool _published = false;
@@ -5631,6 +5633,63 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
       _room.text = draft.room;
     }
     DriverSession.refresh();
+    _loadTrucks();
+  }
+
+  /// Hired drivers may not read the fleet. Without it every size stays and the server's refusal says what fits.
+  Future<void> _loadTrucks() async {
+    if (!AuthorizationSession.can("trip.assign")) return;
+    try {
+      final response =
+          await api.get<Map<String, dynamic>>("/v1/pilot/carrier/fleet");
+      final raw = response.data?["vehicles"];
+      final trucks = [
+        for (final vehicle in raw is List ? raw : const [])
+          if (vehicle is Map && _sizeRank(vehicle["vehicleClass"]) >= 0)
+            (
+              size: vehicle["vehicleClass"] as String,
+              // The fleet may leave out a capacity of 0.
+              capacityKg: vehicle["capacityKg"] is num
+                  ? (vehicle["capacityKg"] as num).toInt()
+                  : 0,
+            ),
+      ];
+      if (!mounted) return;
+      setState(() {
+        _trucks = trucks;
+        // A draft's size the company has no truck for would be sent unseen.
+        if (_truckSize != null &&
+            !_sizesOffered.any((choice) => choice.value == _truckSize)) {
+          _truckSize = null;
+        }
+      });
+    } catch (_) {}
+  }
+
+  static int _sizeRank(Object? size) =>
+      _truckSizes.indexWhere((choice) => choice.value == size);
+
+  /// The sizes up to the company's biggest truck; all three when its trucks are unknown or it has none.
+  List<NvChoice<String>> get _sizesOffered {
+    final trucks = _trucks;
+    if (trucks == null || trucks.isEmpty) return _truckSizes;
+    final biggestRank = trucks
+        .map((truck) => _sizeRank(truck.size))
+        .reduce((a, b) => a > b ? a : b);
+    return _truckSizes.sublist(0, biggestRank + 1);
+  }
+
+  /// A truck of the chosen size or bigger can carry the trip, as the server checks.
+  String? get _biggestTruckHint {
+    final trucks = _trucks;
+    final size = _truckSize;
+    if (trucks == null || size == null) return null;
+    final fitting = trucks
+        .where((truck) => _sizeRank(truck.size) >= _sizeRank(size))
+        .map((truck) => truck.capacityKg);
+    if (fitting.isEmpty) return null;
+    final biggestKg = fitting.reduce((a, b) => a > b ? a : b);
+    return "Your biggest truck for this size carries ${formatKg(biggestKg)}.";
   }
 
   @override
@@ -5911,7 +5970,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
               gap,
               NvChoiceChips<String>(
                 label: "Truck size",
-                options: _truckSizes,
+                options: _sizesOffered,
                 selected: _truckSize,
                 onChanged: (size) => setState(() => _truckSize = size),
               ),
@@ -5924,6 +5983,10 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
                 inputFormatters: const [WeightDigitGrouping()],
                 help: "The weight you can carry for shippers on this trip.",
               ),
+              if (_biggestTruckHint case final hint?) ...[
+                const SizedBox(height: NvSpace.s2),
+                Text(hint, style: NvText.caption),
+              ],
               const SizedBox(height: NvSpace.s3),
               const Text("You choose the truck when you accept the first booking.",
                   style: NvText.caption),

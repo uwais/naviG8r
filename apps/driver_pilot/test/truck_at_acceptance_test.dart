@@ -55,12 +55,14 @@ class Requests {
 
 /// Answers the carrier screens' requests: the shipment list, the trip, the truck list and Accept. The trip
 /// ends up with [tripTruckAfterAccept] when given, as the server sends it, or else with the chosen truck; the
-/// list then holds the booking as accepted with that truck.
+/// list then holds the booking as accepted with that truck. With [acceptRefusal], Accept is answered with a 409
+/// carrying it, and nothing is accepted.
 Requests answer(
     {Map<String, dynamic>? shipment,
     Object fleet = twoTrucks,
     int fleetStatus = 200,
-    String? tripTruckAfterAccept}) {
+    String? tripTruckAfterAccept,
+    Map<String, dynamic>? acceptRefusal}) {
   final requests = Requests();
   final listed = shipment ?? pendingShipment();
   const registrations = {'vehicle-1': 'UP 1 345', 'vehicle-2': 'KA02XY9999'};
@@ -78,6 +80,7 @@ Requests answer(
 
   api.dio.httpClientAdapter = MockApiAdapter((request) {
     if (request.method == 'POST') {
+      if (acceptRefusal != null) return jsonResponse(acceptRefusal, 409);
       requests.acceptBodies.add(request.data);
       return jsonResponse({
         'shipment': {
@@ -297,6 +300,26 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing,
           reason: 'vehicle-1 is registered as "UP 1 345"');
       expect(find.text(acceptedWith('UP010345')), findsOneWidget);
+    });
+
+    testWidgets("a truck too small for the trip shows the server's sentence",
+        (tester) async {
+      signInAs(office: true);
+      const sentence =
+          'This truck carries 1,000 kg. The trip offers 5,000 kg. Choose a bigger truck.';
+      answer(acceptRefusal: {
+        'error': 'truck_too_small_for_trip',
+        'detail': sentence,
+        'field': 'vehicleId'
+      });
+      await tapAcceptOnBooking(tester);
+      await tester.tap(inSheet(find.text('UP010345')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept with UP010345'));
+      await tester.pumpAndSettle();
+      expect(find.text(sentence), findsOneWidget,
+          reason: 'hand test: the office learns why, not "Something went wrong"');
+      expect(find.textContaining('Accepted with'), findsNothing);
     });
 
     testWidgets(

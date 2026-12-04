@@ -349,6 +349,28 @@ void main() {
     });
 
     testWidgets(
+        "a truck too small for the trip shows the server's sentence, with nothing added",
+        (tester) async {
+      signInAsCarrierStaff(subrole: 'OWNER', canAssign: true);
+      const sentence =
+          'This truck carries 1,000 kg. The trip offers 5,000 kg. Choose a bigger truck.';
+      api.dio.httpClientAdapter = MockApiAdapter((request) =>
+          request.method == 'GET'
+              ? jsonResponse(fleet)
+              : jsonResponse({
+                  'error': 'truck_too_small_for_trip',
+                  'detail': sentence,
+                  'field': 'vehicleId'
+                }, 409));
+      await mountCard(tester, TripAssignmentCard(trip: trip()));
+      await tester.pumpAndSettle();
+      await chooseAndSave(tester);
+      expect(inSheet(find.text(sentence)), findsOneWidget,
+          reason: 'the sheet stays open so another truck can be chosen');
+      expect(find.textContaining('Saved.'), findsNothing);
+    });
+
+    testWidgets(
         'a trip on the road with no driver assigned warns that a driver who started it would stop seeing it',
         (tester) async {
       signInAsCarrierStaff(subrole: 'OWNER', canAssign: true);
