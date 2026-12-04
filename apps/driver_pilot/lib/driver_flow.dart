@@ -1887,7 +1887,11 @@ class _DriverShipmentDetailScreenState
     try {
       // Busy only once the request goes out, not while the office is choosing a truck.
       final sent = await acceptBooking(context, shipment,
-          tripInWords: _tripInWords(_trip), onSending: () {
+          tripInWords: _tripInWords(_trip),
+          tripCapacityKg: switch (_trip?["capacityKg"]) {
+            final num kilograms => kilograms,
+            _ => null,
+          }, onSending: () {
         if (mounted) setState(() => _accepting = true);
       });
       if (!sent) return;
@@ -5632,26 +5636,29 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
       _truckSize = draft.truckSize;
       _room.text = draft.room;
     }
-    DriverSession.refresh();
     _loadTrucks();
   }
 
   /// Hired drivers may not read the fleet. Without it every size stays and the server's refusal says what fits.
+  /// The session loads first: opened straight after sign-in, permissions are not known yet.
   Future<void> _loadTrucks() async {
-    if (!AuthorizationSession.can("trip.assign")) return;
     try {
+      await DriverSession.refresh();
+      if (!mounted || !AuthorizationSession.can("trip.assign")) return;
       final response =
           await api.get<Map<String, dynamic>>("/v1/pilot/carrier/fleet");
       final raw = response.data?["vehicles"];
       final trucks = [
         for (final vehicle in raw is List ? raw : const [])
-          if (vehicle is Map && _sizeRank(vehicle["vehicleClass"]) >= 0)
+          // A server from before 3 Dec 2026 sends no capacityKg; such a truck is left out, so with none left
+          // every size shows and no hint.
+          if (vehicle is Map &&
+              _sizeRank(vehicle["vehicleClass"]) >= 0 &&
+              vehicle["capacityKg"] is num &&
+              (vehicle["capacityKg"] as num) > 0)
             (
               size: vehicle["vehicleClass"] as String,
-              // The fleet may leave out a capacity of 0.
-              capacityKg: vehicle["capacityKg"] is num
-                  ? (vehicle["capacityKg"] as num).toInt()
-                  : 0,
+              capacityKg: (vehicle["capacityKg"] as num).toInt(),
             ),
       ];
       if (!mounted) return;
@@ -5974,6 +5981,11 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
                 selected: _truckSize,
                 onChanged: (size) => setState(() => _truckSize = size),
               ),
+              if (_sizesOffered.length < _truckSizes.length) ...[
+                const SizedBox(height: NvSpace.s2),
+                const Text("Only sizes your trucks can carry are shown.",
+                    style: NvText.caption),
+              ],
               gap,
               NvField(
                 label: "Capacity",

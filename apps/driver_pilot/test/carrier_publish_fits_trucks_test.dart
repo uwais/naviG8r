@@ -1,6 +1,7 @@
 // Add a trip offers only the truck sizes the company has, and names its biggest truck for the chosen size (hand
 // test, Dec 2026: an owner with two Medium 1,000 kg trucks added a Large 10,000 kg trip). The server is the real
 // check; these are hints.
+import 'package:driver_pilot/authorization_session.dart';
 import 'package:driver_pilot/driver_flow.dart';
 import 'package:driver_pilot/driver_session.dart';
 import 'package:driver_pilot/load_board/trip_for_load.dart';
@@ -28,6 +29,8 @@ List<String> sizeButtons(WidgetTester tester) => tester
 String hintFor(String kilograms) =>
     'Your biggest truck for this size carries $kilograms.';
 
+const onlySomeSizes = 'Only sizes your trucks can carry are shown.';
+
 Future<void> chooseSize(WidgetTester tester, String size) async {
   await tester.tap(find.widgetWithText(ChoiceChip, size));
   await tester.pumpAndSettle();
@@ -47,6 +50,8 @@ void main() {
         size: const Size(800, 3000));
     expect(sizeButtons(tester), ['Small', 'Medium'],
         reason: 'hand test: no Large button for a company with no Large truck');
+    expect(find.text(onlySomeSizes), findsOneWidget,
+        reason: 'the office is told why Large is missing');
     expect(find.textContaining('Your biggest truck'), findsNothing,
         reason: 'no hint until a size is chosen');
     await chooseSize(tester, 'Medium');
@@ -67,6 +72,8 @@ void main() {
     await mount(tester, const DriverPublishTripScreen(),
         size: const Size(800, 3000));
     expect(sizeButtons(tester), ['Small', 'Medium', 'Large']);
+    expect(find.text(onlySomeSizes), findsNothing,
+        reason: 'every size shows, so nothing is hidden');
     await chooseSize(tester, 'Small');
     expect(find.text(hintFor('1,00,000 kg')), findsOneWidget,
         reason: 'a Large truck can carry a Small trip');
@@ -74,15 +81,36 @@ void main() {
     expect(find.text(hintFor('1,00,000 kg')), findsOneWidget);
   });
 
-  testWidgets('a truck the fleet sends with no capacity counts as 0 kg',
+  testWidgets(
+      'a fleet from an older server, with no capacity, keeps all three sizes and shows no hint',
       (tester) async {
     signInWith(Server(
-        allowed: ownerAllowed, fleetAnswer: fleetOf([truck('SMALL', null)])));
+        allowed: ownerAllowed,
+        fleetAnswer: fleetOf([truck('SMALL', null), truck('MEDIUM', 0)])));
     await mount(tester, const DriverPublishTripScreen(),
         size: const Size(800, 3000));
-    expect(sizeButtons(tester), ['Small']);
+    expect(sizeButtons(tester), ['Small', 'Medium', 'Large'],
+        reason: 'a truck with no kg is left out, not read as 0 kg');
+    expect(find.text(onlySomeSizes), findsNothing);
     await chooseSize(tester, 'Small');
-    expect(find.text(hintFor('0 kg')), findsOneWidget);
+    expect(find.textContaining('Your biggest truck'), findsNothing);
+  });
+
+  testWidgets(
+      'opened before the permissions have loaded, the form waits for them and still reads the fleet',
+      (tester) async {
+    final server = signInWith(Server(
+        allowed: ownerAllowed,
+        fleetAnswer: fleetOf([truck('MEDIUM', 1000)])));
+    // As straight after sign-in: the server knows the login may assign trips, the app does not yet.
+    AuthorizationSession.principal = null;
+    expect(AuthorizationSession.can('trip.assign'), isFalse,
+        reason: 'precondition: no permissions in the app yet');
+    await mount(tester, const DriverPublishTripScreen(),
+        size: const Size(800, 3000));
+    expect(server.fleetLoads, 1);
+    expect(sizeButtons(tester), ['Small', 'Medium']);
+    expect(find.text(onlySomeSizes), findsOneWidget);
   });
 
   testWidgets(

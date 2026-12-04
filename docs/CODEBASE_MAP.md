@@ -72,7 +72,10 @@ Used by Search by route (`shipper/find_a_lane.dart`), Book this trip (`shipper/b
 
 The app side is in `DriverPublishTripScreen` (`driver_flow.dart`): a login with `trip.assign` reads
 `GET /v1/pilot/carrier/fleet` once, offers the size buttons up to its biggest truck, and names the biggest truck's kg
-for the chosen size under Capacity. Tests: `test/carrier_publish_fits_trucks_test.dart`.
+for the chosen size under Capacity. Tests: `test/carrier_publish_fits_trucks_test.dart`. The Accept sheet
+(`accept_booking.dart`) and the Assign sheet (`trip_assignment_card.dart`) show each truck's kg and disable a truck
+that carries less than the trip (`NvChoice.enabled`); the Assign sheet keeps the trip's own truck choosable. Tests:
+`test/truck_at_acceptance_test.dart`, `test/trip_assignment_test.dart`.
 
 ## Entry points
 

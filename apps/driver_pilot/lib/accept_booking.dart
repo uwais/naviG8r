@@ -5,6 +5,7 @@ import 'eway_bill_words.dart';
 import 'pilot_api.dart';
 import 'ui/nv_button.dart';
 import 'ui/nv_choice.dart';
+import 'ui/format.dart';
 import 'ui/nv_sheet.dart';
 import 'ui/tokens.dart';
 
@@ -25,9 +26,10 @@ bool tripAlreadyStarted(Map<String, dynamic>? trip) =>
 /// [onSending] runs just before the request, after any truck choice, so a screen shows it is busy only while the
 /// request is out. False when the office cancelled and nothing was sent; a refusal throws. A trip given a truck
 /// since the screen loaded (on the trip screen, or by another login) keeps it, as the server ignores the choice
-/// then; the office is told which truck that is.
+/// then; the office is told which truck that is. [tripCapacityKg] is the trip's kilograms: a truck that carries
+/// less cannot be chosen, as the server refuses it.
 Future<bool> acceptBooking(BuildContext context, Map<String, dynamic> shipment,
-    {String? tripInWords, VoidCallback? onSending}) async {
+    {String? tripInWords, num? tripCapacityKg, VoidCallback? onSending}) async {
   final path = '/v1/pilot/carrier/shipments/${shipment['id']}/accept';
   final tripTruck = shipment['assignedTruckNumber'];
   final tripNamesTruck = tripTruck is String && tripTruck.isNotEmpty;
@@ -46,7 +48,8 @@ Future<bool> acceptBooking(BuildContext context, Map<String, dynamic> shipment,
   ].join(' ');
   final choice = await showNvSheet<_TruckChoice>(
       context: context,
-      builder: (_) => _TruckChoiceSheet(message: sheetMessage));
+      builder: (_) => _TruckChoiceSheet(
+          message: sheetMessage, tripCapacityKg: tripCapacityKg));
   if (choice == null) return false;
   onSending?.call();
   final chosenTruck = choice.truck;
@@ -89,10 +92,12 @@ const _chooseFirstReason = 'Choose a truck first.';
 const _trucksDidNotLoadReason = 'Tap Try again to load your trucks.';
 
 /// "Which truck carries this trip?": one row per truck of the carrier, in the portal's form, none chosen until the
-/// office chooses (spec: nothing preselected). Closes with the choice, or with nothing on Cancel.
+/// office chooses (spec: nothing preselected). A truck that carries less than the trip is shown but cannot be
+/// chosen. Closes with the choice, or with nothing on Cancel.
 class _TruckChoiceSheet extends StatefulWidget {
-  const _TruckChoiceSheet({required this.message});
+  const _TruckChoiceSheet({required this.message, this.tripCapacityKg});
   final String message;
+  final num? tripCapacityKg;
 
   @override
   State<_TruckChoiceSheet> createState() => _TruckChoiceSheetState();
@@ -143,6 +148,31 @@ class _TruckChoiceSheetState extends State<_TruckChoiceSheet> {
         : null;
   }
 
+  // A server from before 3 Dec 2026 sends no kilograms; such a truck shows none and can be chosen.
+  num? _kilograms(Map<String, dynamic> truck) {
+    final kilograms = truck['capacityKg'];
+    return kilograms is num && kilograms > 0 ? kilograms : null;
+  }
+
+  bool _carriesLessThanTrip(Map<String, dynamic> truck) {
+    final kilograms = _kilograms(truck);
+    final tripKilograms = widget.tripCapacityKg;
+    return kilograms != null &&
+        tripKilograms != null &&
+        kilograms < tripKilograms;
+  }
+
+  String? _caption(Map<String, dynamic> truck) {
+    final kilograms = _kilograms(truck);
+    final carries = kilograms == null
+        ? null
+        : _carriesLessThanTrip(truck)
+            ? 'Carries ${formatKg(kilograms)}, less than this trip'
+            : 'Carries ${formatKg(kilograms)}';
+    final words = [_sizeWords(truck), carries].whereType<String>();
+    return words.isEmpty ? null : words.join(' · ');
+  }
+
   List<Widget> _choices() {
     if (_failed) {
       return [
@@ -172,7 +202,9 @@ class _TruckChoiceSheetState extends State<_TruckChoiceSheet> {
         options: [
           for (final truck in _trucks)
             NvChoice(truck['id'] as String, _truckNumber(truck),
-                caption: _sizeWords(truck), labelIsIdentifier: true),
+                caption: _caption(truck),
+                labelIsIdentifier: true,
+                enabled: !_carriesLessThanTrip(truck)),
         ],
         selected: _chosenVehicleId,
         onChanged: (value) => setState(() => _chosenVehicleId = value),

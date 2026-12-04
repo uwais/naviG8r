@@ -371,6 +371,60 @@ void main() {
     });
 
     testWidgets(
+        "each truck shows its kg; one that carries less than the trip cannot be chosen, except the trip's own",
+        (tester) async {
+      signInAsCarrierStaff(subrole: 'OWNER', canAssign: true);
+      final sent = <Object?>[];
+      api.dio.httpClientAdapter = MockApiAdapter((request) {
+        if (request.method == 'GET') {
+          return jsonResponse({
+            'vehicles': [
+              {'id': 'vehicle-1', 'registrationNumber': 'KA01AB1234', 'vehicleClass': 'MEDIUM', 'capacityKg': 1000},
+              {'id': 'vehicle-2', 'registrationNumber': 'KA02XY9999', 'vehicleClass': 'MEDIUM', 'capacityKg': 2000},
+              {'id': 'vehicle-3', 'registrationNumber': 'KA05CD9012', 'vehicleClass': 'LARGE', 'capacityKg': 100000},
+            ],
+            'drivers': fleet['drivers'],
+          });
+        }
+        sent.add(request.data);
+        return jsonResponse({'trip': trip(), 'driverBusy': false});
+      });
+      // A 5,000 kg trip named on a 1,000 kg truck before 3 Dec 2026.
+      await mountCard(
+          tester,
+          TripAssignmentCard(
+              trip: trip(assigned: {
+            'capacityKg': 5000,
+            'assignedVehicleId': 'vehicle-1',
+            'assignedDriverUserId': 'driver-1',
+          })));
+      await tester.pumpAndSettle();
+      await openSheet(tester);
+      const less = 'Medium truck · Carries 2,000 kg, less than this trip';
+      expect(inSheet(find.text(less)), findsOneWidget);
+      expect(inSheet(find.text('Medium truck · Carries 1,000 kg, less than this trip')), findsOneWidget);
+      expect(inSheet(find.text('Large truck · Carries 1,00,000 kg')), findsOneWidget,
+          reason: 'Indian grouping, as the app shows other weights');
+      expect(chosenIn(tester, 'KA01AB1234'), isNull,
+          reason: 'a truck that carries less is never preselected, even the trip\'s own');
+      RadioListTile<String> row(String truck) => tester.widget(find.ancestor(
+          of: inSheet(find.text(truck)), matching: find.byType(RadioListTile<String>)));
+      expect(row('KA02XY9999').onChanged, isNull, reason: 'another small truck cannot be chosen');
+      expect(row('KA01AB1234').onChanged, isNotNull, reason: "the trip's own truck can be kept");
+      expect(row('KA05CD9012').onChanged, isNotNull);
+
+      await choose(tester, 'KA02XY9999');
+      expect(chosenIn(tester, 'KA02XY9999'), isNull);
+      await choose(tester, 'KA01AB1234');
+      await choose(tester, 'Synthetic Driver Two');
+      await tester.tap(inSheet(find.text('Choose Synthetic Driver Two')));
+      await tester.pumpAndSettle();
+      expect(sent, [
+        {'vehicleId': 'vehicle-1', 'driverUserId': 'driver-2'}
+      ], reason: 'only the driver changes, which the server allows');
+    });
+
+    testWidgets(
         'a trip on the road with no driver assigned warns that a driver who started it would stop seeing it',
         (tester) async {
       signInAsCarrierStaff(subrole: 'OWNER', canAssign: true);

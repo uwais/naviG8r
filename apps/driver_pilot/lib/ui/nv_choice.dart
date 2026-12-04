@@ -6,7 +6,7 @@ import "tokens.dart";
 /// One option in NvChoiceChips or NvChoiceRows.
 class NvChoice<T> {
   const NvChoice(this.value, this.label,
-      {this.caption, this.labelIsIdentifier = false});
+      {this.caption, this.labelIsIdentifier = false, this.enabled = true});
 
   final T value;
   final String label;
@@ -16,6 +16,9 @@ class NvChoice<T> {
 
   /// Truck numbers and other IDs are set in the mono face.
   final bool labelIsIdentifier;
+
+  /// False shows this one row disabled (rows only); its [caption] then says why.
+  final bool enabled;
 }
 
 /// Short fixed options as chips, such as Small, Medium, Large. Nothing is chosen until the
@@ -125,7 +128,7 @@ class NvChoiceRows<T> extends StatelessWidget {
         children: [
           for (final (index, option) in options.indexed) ...[
             if (index > 0) const SizedBox(height: NvSpace.s2),
-            _row(option, option.value == selected, disabled),
+            _row(option, option.value == selected, disabled || !option.enabled),
           ],
         ],
       ),
