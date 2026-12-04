@@ -1781,7 +1781,7 @@ class _DriverTodayState extends State<_DriverToday> {
               title: "No trip today.",
               help: others.isEmpty
                   ? "Your office gives you trips. They show here."
-                  : "Your next trip is below."),
+                  : "Your other trips are below."),
         if (others.isNotEmpty) ...[
           const SizedBox(height: NvSpace.s6),
           Semantics(
@@ -2723,7 +2723,8 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
       for (final booking in raw.whereType<Map<String, dynamic>>()) {
         final tripId = booking["anchorTripId"];
         final status = booking["status"];
-        // A booking the shipper has not paid for is not counted, as on the Bookings tab (_bookingGroup).
+        // A booking the shipper has not paid for is left out of the count, as on Home's tasks; the Bookings tab
+        // and the trip screen still list it.
         if (tripId is! String ||
             !_bookingStatusesShown.contains(status) ||
             (status == "PENDING_CARRIER_ACCEPT" &&
@@ -2771,7 +2772,7 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
     return driver;
   }
 
-  /// A trip with a paid booking waiting says who accepts it, so the list matches the trip screen. A trip whose
+  /// A trip with a paid booking waiting says who accepts it, as the trip's bookings say. A trip whose
   /// office asked NaviG8r to cancel it cannot take a booking, so it keeps Cancel requested.
   NvStatusLabel? _cardStatus(Map<String, dynamic> trip) {
     final waiting = _tripsWaitingForAccept?.contains(trip["id"]) ?? false;

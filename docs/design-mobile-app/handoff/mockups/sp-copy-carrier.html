@@ -37,7 +37,7 @@
 
   <h2 class="spec-sub">Trips, publish, profile</h2>
   <table class="tbl"><thead><tr><th style="width: 180px;">Element</th><th>Copy</th><th style="width: 260px;">Notes</th></tr></thead><tbody>
-    <tr><td class="k">Trips list</td><td>Trips · Open · In transit · Done · Dates · Room left · Bookings · [truck] · [driver] | No driver yet · Truck chosen when you accept the first booking</td><td>No View or Start on the card</td></tr>
+    <tr><td class="k">Trips list</td><td>Trips · Open · In transit · Done · Leaves · Room left · Bookings · [truck] · [driver] | No driver yet · Truck chosen when you accept the first booking · Cancel requested (under Open) · Cancelled (under Done) · Waiting for you (office) · Waiting for your office (driver)</td><td>No View or Start on the card. Bookings leaves out a booking the shipper has not paid. An Open or Full trip with a paid booking waiting to be accepted reads Waiting for you, in the attention tone, to an office login that may accept, or Waiting for your office, as information, to a driver, instead of Open or Full (hand test, 3 Dec 2026)</td></tr>
     <tr><td class="k">Trip</td><td>TRIP · [route] · [status] · [dates] · [size] truck · Room left: [n] kg of [capacity] kg · Truck and driver · Not assigned · Assign driver · Bookings on this trip ([n])</td><td></td></tr>
     <tr><td class="k">Start (disabled)</td><td>Start the trip · Start trip · Assign a driver first. Then start on loading day.</td><td>Start lives only here</td></tr>
     <tr><td class="k">Start sheet</td><td>Start [route] now? · Truck · Driver · Bookings · [Shipper]'s e-way bill does not have the truck yet. Add it on the portal before these goods move. · Start trip · Add the truck first · Not yet · Starting tells each shipper their goods are on the way.</td><td>Warning only when true</td></tr>
@@ -49,8 +49,8 @@
 
   <h2 class="spec-sub">Driver</h2>
   <table class="tbl"><thead><tr><th style="width: 180px;">Element</th><th>Copy</th><th style="width: 260px;">Notes</th></tr></thead><tbody>
-    <tr><td class="k">Today</td><td>Today · [weekday] [date] · [route] · Ready to start · Truck · Pickups · Drops · Open today's trip · Next</td><td>No money anywhere</td></tr>
-    <tr><td class="k">No trip</td><td>No trip today. · Your office gives you trips. They show here. · Your next trip is below. (when other trips are listed)</td><td>Empty state</td></tr>
+    <tr><td class="k">Today</td><td>Today · [weekday] [date] · [route] · Ready to start · Truck · Pickups · Drops · Open today's trip · Your other trips · Today · [dates] · Tomorrow · [dates]</td><td>No money anywhere. Today or Tomorrow starts the line on another trip whose first leaving day, in India, is today or tomorrow</td></tr>
+    <tr><td class="k">No trip</td><td>No trip today. · Your office gives you trips. They show here. · Your other trips are below. (when other trips are listed)</td><td>Empty state</td></tr>
     <tr><td class="k">Trip</td><td>In transit · Show e-way bills · NEXT STOP · DROP [n] OF [n] · [place] · [Shipper] · [weight] · Directions · I am here: confirm delivery · All stops</td><td>Start trip appears here before the trip starts</td></tr>
     <tr><td class="k">E-way bills</td><td>E-way bills · Truck [truck] · [Shipper] · Drop [n] · [bill number] · Valid until [date], [time] IST · This truck is not on this bill. Call your office now so they can add it. · Call [Carrier]</td><td>Large mono numbers</td></tr>
     <tr><td class="k">Confirm</td><td>Confirm delivery · 1. Photo of the signed delivery note · Photo added · Take again · 2. Confirm the goods are handed over · [Shipper] gets the photo as proof of delivery. · Confirm delivery</td><td></td></tr>

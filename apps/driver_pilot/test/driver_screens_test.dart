@@ -135,7 +135,7 @@ void main() {
           reason: 'copy.md: the empty Today');
       expect(find.text('Your office gives you trips. They show here.'),
           findsOneWidget);
-      expect(find.text('Your next trip is below.'), findsNothing);
+      expect(find.text('Your other trips are below.'), findsNothing);
     });
 
     // Hand test, 3 Dec 2026: tomorrow's trip sat under Other trips while the card above said the office gives
@@ -152,7 +152,7 @@ void main() {
       ));
       await mountCarrierApp(tester, '/driver');
       expect(find.text('No trip today.'), findsOneWidget);
-      expect(find.text('Your next trip is below.'), findsOneWidget);
+      expect(find.text('Your other trips are below.'), findsOneWidget);
       expect(find.text('Your office gives you trips. They show here.'),
           findsNothing);
       expect(find.text('Your other trips'), findsOneWidget);

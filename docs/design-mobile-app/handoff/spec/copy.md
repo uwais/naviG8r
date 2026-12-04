@@ -407,7 +407,7 @@ Accepted risks: none
 | Element | Copy | Notes |
 |---|---|---|
 | Today | Today · [weekday] [date] · [route] · Ready to start · Truck · Pickups · Drops · Open today's trip · Your other trips · Today · [dates] · Tomorrow · [dates] | No money anywhere. Today or Tomorrow starts the line on another trip whose first leaving day, in India, is today or tomorrow |
-| No trip | No trip today. · Your office gives you trips. They show here. · Your next trip is below. (when other trips are listed) | Empty state |
+| No trip | No trip today. · Your office gives you trips. They show here. · Your other trips are below. (when other trips are listed) | Empty state |
 | Trip | In transit · Show e-way bills · NEXT STOP · DROP [n] OF [n] · [place] · [Shipper] · [weight] · Directions · I am here: confirm delivery · All stops | Start trip appears here before the trip starts |
 | E-way bills | E-way bills · Truck [truck] · [Shipper] · Drop [n] · [bill number] · Valid until [date], [time] IST · This truck is not on this bill. Call your office now so they can add it. · Call [Carrier] | Large mono numbers |
 | Confirm | Confirm delivery · 1. Photo of the signed delivery note · Photo added · Take again · 2. Confirm the goods are handed over · [Shipper] gets the photo as proof of delivery. · Confirm delivery |  |
@@ -443,7 +443,7 @@ Accepted risks: none
 DARK PATTERN SCREEN — Trips list waiting words, driver Today next trip — 2026-12-03
 Screened: the Trips list row (Waiting for you, Waiting for your office, Bookings without unpaid
   bookings) and the driver's Today and No trip rows (Your other trips, Today and Tomorrow before
-  a trip's dates, Your next trip is below.). Written with the build from two hand-test comments.
+  a trip's dates, Your other trips are below.). Written with the build from two hand-test comments.
 Verdict: PASS
 Passes: 1 Waiting for you shows only to an office login the server lets accept, with an approved
   company; a driver, who cannot accept, reads Waiting for your office; 2 no comparison; 3 no cost
@@ -453,7 +453,7 @@ Passes: 1 Waiting for you shows only to an office login the server lets accept, 
   opens; the Bookings count leaves out an unpaid booking that the trip screen still lists as
   Waiting for the shipper's payment, so the card says less than the screen, never more; 9 no
   data asked for; 10 no money involved; 11 "this trip has a paid booking only you can accept"
-  and "your next trip is tomorrow, below" can be said to the office and the driver to their face.
+  and "your other trips are below" can be said to the office and the driver to their face.
 Findings: none
 Accepted risks: none
 ```
