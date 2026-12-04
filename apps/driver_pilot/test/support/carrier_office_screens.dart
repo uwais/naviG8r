@@ -53,6 +53,7 @@ Map<String, dynamic> bookingOn(String tripId, String id,
         {required String shipper,
         required int weightKg,
         String status = 'BOOKED',
+        bool? readyToAccept,
         Map<String, dynamic>? bill}) =>
     {
       'id': id,
@@ -62,6 +63,7 @@ Map<String, dynamic> bookingOn(String tripId, String id,
       'weightKg': weightKg,
       'pickupAddress': 'Peenya',
       'dropAddress': 'Guindy',
+      if (readyToAccept != null) 'readyToAccept': readyToAccept,
       if (bill != null) 'ewayBill': bill,
     };
 

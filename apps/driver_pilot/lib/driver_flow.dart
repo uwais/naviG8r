@@ -1734,7 +1734,13 @@ class _DriverTodayState extends State<_DriverToday> {
     final when = _wasDue(trip)
         ? "Was due ${formatDate(_tripStart(trip)!)}"
         : _tripLeaves(trip);
+    final today = _todayInIndia();
+    final firstDay = _dayInIndia(_tripStart(trip)!);
     final details = [
+      if (firstDay == today)
+        "Today"
+      else if (firstDay == today.add(const Duration(days: 1)))
+        "Tomorrow",
       if (when != null) when,
       if (truck != null) portalTruckNumber(truck),
     ];
@@ -1771,14 +1777,16 @@ class _DriverTodayState extends State<_DriverToday> {
         if (todays != null)
           _todayCard(todays)
         else
-          const NvListEmpty(
+          NvListEmpty(
               title: "No trip today.",
-              help: "Your office gives you trips. They show here."),
+              help: others.isEmpty
+                  ? "Your office gives you trips. They show here."
+                  : "Your next trip is below."),
         if (others.isNotEmpty) ...[
           const SizedBox(height: NvSpace.s6),
           Semantics(
               header: true,
-              child: const Text("Other trips", style: NvText.heading)),
+              child: const Text("Your other trips", style: NvText.heading)),
           const SizedBox(height: NvSpace.s3),
           for (final trip in others) ...[
             _otherTripCard(trip),
@@ -2590,6 +2598,8 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
   Map<String, int>? _bookingCounts;
   // The trips with an accepted booking; null, like the counts, when the bookings could not load.
   Set<String>? _tripsWithAcceptedBooking;
+  // The trips with a paid booking waiting to be accepted; null, like the counts, when the bookings could not load.
+  Set<String>? _tripsWaitingForAccept;
   bool _loading = false;
   bool _loaded = false;
   String? _error;
@@ -2680,6 +2690,7 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
           _trips = trips;
           _bookingCounts = bookings?.counts;
           _tripsWithAcceptedBooking = bookings?.withAccepted;
+          _tripsWaitingForAccept = bookings?.waitingForAccept;
           _loaded = true;
         });
         _announceCount(context, trips.length, "trip");
@@ -2695,8 +2706,12 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
     }
   }
 
-  static Future<({Map<String, int> counts, Set<String> withAccepted})?>
-      _bookingsByTrip() async {
+  static Future<
+      ({
+        Map<String, int> counts,
+        Set<String> withAccepted,
+        Set<String> waitingForAccept
+      })?> _bookingsByTrip() async {
     try {
       final response =
           await api.get<Map<String, dynamic>>("/v1/pilot/carrier/shipments");
@@ -2704,17 +2719,29 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
       if (raw is! List) return null;
       final counts = <String, int>{};
       final withAccepted = <String>{};
+      final waitingForAccept = <String>{};
       for (final booking in raw.whereType<Map<String, dynamic>>()) {
         final tripId = booking["anchorTripId"];
-        if (tripId is String &&
-            _bookingStatusesShown.contains(booking["status"])) {
-          counts[tripId] = (counts[tripId] ?? 0) + 1;
-          if (booking["status"] != "PENDING_CARRIER_ACCEPT") {
-            withAccepted.add(tripId);
-          }
+        final status = booking["status"];
+        // A booking the shipper has not paid for is not counted, as on the Bookings tab (_bookingGroup).
+        if (tripId is! String ||
+            !_bookingStatusesShown.contains(status) ||
+            (status == "PENDING_CARRIER_ACCEPT" &&
+                booking["readyToAccept"] == false)) {
+          continue;
+        }
+        counts[tripId] = (counts[tripId] ?? 0) + 1;
+        if (status != "PENDING_CARRIER_ACCEPT") {
+          withAccepted.add(tripId);
+        } else if (booking["readyToAccept"] == true) {
+          waitingForAccept.add(tripId);
         }
       }
-      return (counts: counts, withAccepted: withAccepted);
+      return (
+        counts: counts,
+        withAccepted: withAccepted,
+        waitingForAccept: waitingForAccept
+      );
     } catch (_) {
       return null;
     }
@@ -2744,8 +2771,26 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
     return driver;
   }
 
+  /// A trip with a paid booking waiting says who accepts it, so the list matches the trip screen. A trip whose
+  /// office asked NaviG8r to cancel it cannot take a booking, so it keeps Cancel requested.
+  NvStatusLabel? _cardStatus(Map<String, dynamic> trip) {
+    final waiting = _tripsWaitingForAccept?.contains(trip["id"]) ?? false;
+    if (waiting && (trip["status"] == "OPEN" || trip["status"] == "FULL")) {
+      if (DriverSession.carrierRole == "DRIVER") {
+        return const NvStatusLabel("Waiting for your office",
+            tone: NvStatusTone.info);
+      }
+      if (AuthorizationSession.can("carrier.offer_accept") &&
+          DriverSession.complianceApproved) {
+        return const NvStatusLabel("Waiting for you",
+            tone: NvStatusTone.attention);
+      }
+    }
+    return _tripStatusLabel(trip);
+  }
+
   Widget _card(Map<String, dynamic> trip) {
-    final status = _tripStatusLabel(trip);
+    final status = _cardStatus(trip);
     final dates = _tripDates(trip);
     final room = _roomLeftKg(trip);
     final counts = _bookingCounts;
