@@ -367,7 +367,7 @@ void main() {
       });
       await tapAcceptOnBooking(tester);
       expect(sheetPrimary(tester, acceptWithTruck).onPressed, isNull);
-      expect(inSheet(find.text("None of your trucks carries this trip's weight.")), findsOneWidget);
+      expect(inSheet(find.text("None of your trucks carries this trip's weight. On the trip, tap Ask NaviG8r to cancel.")), findsOneWidget);
       expect(inSheet(find.text(chooseFirst)), findsNothing);
     });
 
