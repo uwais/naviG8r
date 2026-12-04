@@ -2772,8 +2772,8 @@ class _DriverLoadsScreenState extends State<DriverLoadsScreen> {
     return driver;
   }
 
-  /// A trip with a paid booking waiting says who accepts it, as the trip's bookings say. A trip whose
-  /// office asked NaviG8r to cancel it cannot take a booking, so it keeps Cancel requested.
+  /// A trip with a paid booking waiting says who accepts it, as the trip's bookings say when this login may
+  /// accept. A trip whose office asked NaviG8r to cancel it cannot take a booking, so it keeps Cancel requested.
   NvStatusLabel? _cardStatus(Map<String, dynamic> trip) {
     final waiting = _tripsWaitingForAccept?.contains(trip["id"]) ?? false;
     if (waiting && (trip["status"] == "OPEN" || trip["status"] == "FULL")) {

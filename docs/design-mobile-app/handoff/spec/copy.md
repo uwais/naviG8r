@@ -440,7 +440,7 @@ Accepted risks: none
 ```
 
 ```
-DARK PATTERN SCREEN — Trips list waiting words, driver Today next trip — 2026-12-03
+DARK PATTERN SCREEN — Trips list waiting words, driver Today other trips — 2026-12-03
 Screened: the Trips list row (Waiting for you, Waiting for your office, Bookings without unpaid
   bookings) and the driver's Today and No trip rows (Your other trips, Today and Tomorrow before
   a trip's dates, Your other trips are below.). Written with the build from two hand-test comments.
@@ -449,8 +449,8 @@ Passes: 1 Waiting for you shows only to an office login the server lets accept, 
   company; a driver, who cannot accept, reads Waiting for your office; 2 no comparison; 3 no cost
   shown, a driver still sees no money and the card shows no price; 4 no timer or scarcity added;
   Today and Tomorrow are the trip's own first leaving day in India; 5 no defaults; 6 nothing to
-  sign up to or exit; 7 no decline button added; 8 the card's word matches the trip screen it
-  opens; the Bookings count leaves out an unpaid booking that the trip screen still lists as
+  sign up to or exit; 7 no decline button added; 8 the card's word says what the trip's booking rows
+  say; the Bookings count leaves out an unpaid booking that the trip screen still lists as
   Waiting for the shipper's payment, so the card says less than the screen, never more; 9 no
   data asked for; 10 no money involved; 11 "this trip has a paid booking only you can accept"
   and "your other trips are below" can be said to the office and the driver to their face.
