@@ -174,8 +174,8 @@ Tabs for the office: Home, Bookings, Trips, Publish, Profile. Tabs for drivers: 
 | Accept panel | Your [route] trip leaves [dates]. After this, [n] kg of room is left. · Accept · Decline | Decline is neutral, no guilt. Worded so Accept still shows without scrolling at 360 x 800 |
 | Accept sheet | Which truck carries this trip? · [route], leaves [dates]. [Shipper] puts this truck number on the e-way bill. · Accept with this truck (disabled) · Choose a truck first. · Accept with [truck] · Cancel | No truck preselected |
 | Accept result | Accepted with [truck]. [Shipper] can make the e-way bill now. · Could not accept. Check your connection and try again. | Announced |
-| Accept, trip started | Accept (disabled) · This trip is already on the way, so it cannot take this booking. | When the trip is In transit or Done (owner, 23 Oct 2026). The server's own sentence for its refusal (409 trip_already_started), so a tap on an out-of-date screen shows the same words. Same on the driver's booking screen, under Accept booking |
-| Accept, waiting for the shipper | Accept (disabled) · Waiting for the shipper's payment. (driver: Accept booking (disabled) · Waiting for the shipper.) | When the server marks the waiting booking not ready to accept (the shipper has not paid). The office's Accept step waits on [Shipper] instead of reading as its turn. No amount; a driver gets no payment words (owner, 28 Nov 2026) |
+| Accept, trip started | Accept (disabled) · This trip is already on the way, so it cannot take this booking. | When the trip is In transit or Done (owner, 23 Oct 2026). The server's own sentence for its refusal (409 trip_already_started), so a tap on an out-of-date screen shows the same words. A driver has no Accept (owner decision, 3 Dec 2026) |
+| Accept, waiting for the shipper | Accept (disabled) · Waiting for the shipper's payment. (driver: status Waiting for the shipper, no Accept.) | When the server marks the waiting booking not ready to accept (the shipper has not paid). The office's Accept step waits on [Shipper] instead of reading as its turn. No amount; a driver gets no payment words (owner, 28 Nov 2026) |
 | No trucks | You have no trucks yet. Add one to accept bookings. · Add truck |  |
 | Truck on bill | [Shipper] has not added the truck to the bill yet. · Truck on the bill: [truck] · Valid until: [date], [time] IST · [ops check line] | Read only for every carrier login: no form, no pickers, no portal button (owner decision, 18 Oct 2026) |
 | Confirm delivery | When the goods are handed over at [drop], add a photo of the signed delivery note, then confirm. · Proof of delivery · Add photo · Confirm delivery · Add the proof of delivery first. |  |
@@ -186,10 +186,10 @@ Tabs for the office: Home, Bookings, Trips, Publish, Profile. Tabs for drivers: 
 
 | Element | Copy | Notes |
 |---|---|---|
-| Trips list | Trips · Open · In transit · Done · Leaves · Room left · Bookings · [truck] · [driver] \| No driver yet · Truck chosen when you accept the first booking · Cancel requested (under Open) · Cancelled (under Done) | No View or Start on the card |
+| Trips list | Trips · Open · In transit · Done · Leaves · Room left · Bookings · [truck] · [driver] \| No driver yet · Truck chosen when you accept the first booking · Cancel requested (under Open) · Cancelled (under Done) · Waiting for you (office) · Waiting for your office (driver) | No View or Start on the card. Bookings leaves out a booking the shipper has not paid. An Open or Full trip with a paid booking waiting to be accepted reads Waiting for you, in the attention tone, to an office login that may accept, or Waiting for your office, as information, to a driver, instead of Open or Full (hand test, 3 Dec 2026) |
 | Cancel, no bookings | Cancel this trip · Cancel this trip? · Shippers will no longer see or book it. You can publish a new trip any time. This cannot be undone. · Keep trip · Cancel trip · Trip cancelled. Shippers can no longer see or book it. · This trip has bookings, so it cannot be cancelled here. | Office logins that may assign trips, on an Open or Full trip with no booking. The question is in the page, never a dialog; Keep trip comes first and has the focus. Cancel this trip and Cancel trip are the destructive style |
 | Ask to cancel, bookings | Ask NaviG8r to cancel · Why do you want to cancel this trip? · Shippers cannot book the trip now. NaviG8r reviews your request. Shippers already booked are told if their shipment is cancelled. · Truck not available · Driver not available · Route changed · Other reason · Note (optional) · Send request (disabled) · Choose a reason first. · Send request · Keep trip · Keep the note to 500 characters or fewer. | A sheet. No reason preselected; the note is never required |
-| Cancel requested | You asked NaviG8r to cancel this trip. Shippers cannot book it now. NaviG8r reviews your request. Shippers already booked are told if their shipment is cancelled. · You asked NaviG8r to cancel this trip, so it cannot take this booking. Withdraw the request first. (on a waiting booking's Accept) · Withdraw request · Withdraw your request? · Shippers can book this trip again while it has room. · Keep request · Withdraw request · Request withdrawn. Shippers can book this trip again while it has room. | Withdraw only for logins that may assign trips; its question is in the page, Keep request first and focused. The Accept line is the app's own, for the office; the server's refusal, which drivers also read, is "This trip's carrier asked NaviG8r to cancel it, so it cannot take this booking now." |
+| Cancel requested | You asked NaviG8r to cancel this trip. Shippers cannot book it now. NaviG8r reviews your request. Shippers already booked are told if their shipment is cancelled. · You asked NaviG8r to cancel this trip, so it cannot take this booking. Withdraw the request first. (on a waiting booking's Accept) · Withdraw request · Withdraw your request? · Shippers can book this trip again while it has room. · Keep request · Withdraw request · Request withdrawn. Shippers can book this trip again while it has room. | Withdraw only for logins that may assign trips; its question is in the page, Keep request first and focused. The Accept line is the app's own, for the office; the server's refusal is "This trip's carrier asked NaviG8r to cancel it, so it cannot take this booking now." |
 
 ```
 DARK PATTERN SCREEN — carrier trip cancel: cancel an empty trip, ask NaviG8r, withdraw, held money on cancel — 2026-10-19
@@ -406,8 +406,8 @@ Accepted risks: none
 
 | Element | Copy | Notes |
 |---|---|---|
-| Today | Today · [weekday] [date] · [route] · Ready to start · Truck · Pickups · Drops · Open today's trip · Next | No money anywhere |
-| No trip | No trip today. · Your office assigns trips. They appear here. | Empty state |
+| Today | Today · [weekday] [date] · [route] · Ready to start · Truck · Pickups · Drops · Open today's trip · Your other trips · Today · [dates] · Tomorrow · [dates] | No money anywhere. Today or Tomorrow starts the line on another trip whose first leaving day, in India, is today or tomorrow |
+| No trip | No trip today. · Your office gives you trips. They show here. · Your other trips are below. (when other trips are listed) | Empty state |
 | Trip | In transit · Show e-way bills · NEXT STOP · DROP [n] OF [n] · [place] · [Shipper] · [weight] · Directions · I am here: confirm delivery · All stops | Start trip appears here before the trip starts |
 | E-way bills | E-way bills · Truck [truck] · [Shipper] · Drop [n] · [bill number] · Valid until [date], [time] IST · This truck is not on this bill. Call your office now so they can add it. · Call [Carrier] | Large mono numbers |
 | Confirm | Confirm delivery · 1. Photo of the signed delivery note · Photo added · Take again · 2. Confirm the goods are handed over · [Shipper] gets the photo as proof of delivery. · Confirm delivery |  |
@@ -415,6 +415,45 @@ Accepted risks: none
 | Location shared | Shippers see your location while this screen is open. | Owner, 23 Oct 2026. The phone sends its position only while the trip screen is open; nothing about tracking changed |
 | Before the start | Start the trip first. | Confirm delivery or a delivery photo before the trip has started: the server refuses both (409 trip_not_started, owner, 23 Oct 2026) |
 | Not ready for delivery | This booking is not ready for delivery yet. Ask your office. (owner-driver: This booking is not ready for delivery yet.) | No payment words. An owner-driver is the office, so is not sent to ask it (23 Oct 2026) |
-| Booking, cancel requested | Accept booking (disabled) · Confirm delivery (disabled) · Your office asked NaviG8r to cancel this trip. | On the driver's booking screen when the trip is `CANCEL_REQUESTED`: the server refuses both. The driver did not ask and cannot withdraw, so nothing asks them to |
+| Booking waiting for the office | Waiting for your office to accept (booking screen) · Waiting for your office (trip's stop list) · Your office has not accepted a booking yet. (under a disabled Start trip) | A booking the shipper has paid for, still waiting. Only the office accepts (owner decision, 3 Dec 2026): no Accept button, not even a disabled one, and no accept task on Today. Unpaid, it still reads Waiting for the shipper |
+| Booking, cancel requested | Confirm delivery (disabled) · Your office asked NaviG8r to cancel this trip. | On the driver's booking screen when the trip is `CANCEL_REQUESTED`: the server refuses it. The driver did not ask and cannot withdraw, so nothing asks them to |
 | Profile | Profile · Name · Phone · Company · Role · Call your office · Help from NaviG8r · Sign out · Your office changes your trips and the truck. Ask them if something is wrong. | No bank, earnings or payouts |
 | Offline | No signal. Showing what was saved at [time] IST. · Could not confirm: no signal. Try again when you have one. | Saved copy only if the app already keeps one; no offline queue is promised |
+
+```
+DARK PATTERN SCREEN — only the carrier office accepts a booking — 2026-12-02
+Screened: the driver's booking screen, trip stop list, Start trip reason and Today for a booking
+  the shipper has paid for and the office has not accepted; the office's screens unchanged.
+  Written with the build from the owner's 3 Dec 2026 decision.
+Verdict: PASS
+Passes: 1 a driver is no longer shown an Accept the server refuses; the office, who can act,
+  keeps it; 2 no comparison; 3 no cost shown, a driver still sees no money; 4 no urgency or
+  timer added; 5 no defaults; 6 no sign-up or subscription, nothing to exit; 7 no decline
+  button added; 8 the words say who acts next (the office) and the server answers a driver's
+  accept with a refusal, so screen and server agree; an older installed build still shows its
+  Accept and is refused on tap with "You are not allowed to do this in this company."; 9 no data
+  asked for; 10 no money involved;
+  11 "your office accepts bookings; you see that it is waiting on them" can be said to a
+  driver's face.
+Findings: none
+Accepted risks: none
+```
+
+```
+DARK PATTERN SCREEN — Trips list waiting words, driver Today other trips — 2026-12-03
+Screened: the Trips list row (Waiting for you, Waiting for your office, Bookings without unpaid
+  bookings) and the driver's Today and No trip rows (Your other trips, Today and Tomorrow before
+  a trip's dates, Your other trips are below.). Written with the build from two hand-test comments.
+Verdict: PASS
+Passes: 1 Waiting for you shows only to an office login the server lets accept, with an approved
+  company; a driver, who cannot accept, reads Waiting for your office; 2 no comparison; 3 no cost
+  shown, a driver still sees no money and the card shows no price; 4 no timer or scarcity added;
+  Today and Tomorrow are the trip's own first leaving day in India; 5 no defaults; 6 nothing to
+  sign up to or exit; 7 no decline button added; 8 the card's word says what the trip's booking rows
+  say; the Bookings count leaves out an unpaid booking that the trip screen still lists as
+  Waiting for the shipper's payment, so the card says less than the screen, never more; 9 no
+  data asked for; 10 no money involved; 11 "this trip has a paid booking only you can accept"
+  and "your other trips are below" can be said to the office and the driver to their face.
+Findings: none
+Accepted risks: none
+```

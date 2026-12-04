@@ -209,7 +209,7 @@ test("a truck outside the carrier's active fleet is refused and nothing is accep
   assert.equal(f.store.anchorTrips.get(f.trip.id)?.assignedVehicleId, undefined, "a booking that cannot be accepted names no truck either");
 });
 
-test("a vehicleId is ignored when the trip already names a truck, and when the caller is a driver", async t => {
+test("a vehicleId is ignored when the trip already names a truck, and a driver may not accept at all", async t => {
   const f = await httpFixture(t);
   const staff = await hireStaff(f);
   f.store.anchorTrips.set(f.trip.id, { ...f.store.anchorTrips.get(f.trip.id)!, assignedVehicleId: staff.driverTruckId, assignedDriverUserId: staff.driverUserId });
@@ -224,7 +224,8 @@ test("a vehicleId is ignored when the trip already names a truck, and when the c
   const onDriverOnlyTrip = (await f.book(f.tokens.shipperA, { anchorTripId: driverOnlyTrip.id })).body.shipment.id as string;
   f.store.anchorTrips.set(driverOnlyTrip.id, { ...f.store.anchorTrips.get(driverOnlyTrip.id)!, assignedDriverUserId: staff.driverUserId });
   const byDriver = await accept(f, onDriverOnlyTrip, { vehicleId: staff.driverTruckId }, staff.driverToken);
-  assert.deepEqual([byDriver.status, byDriver.body.shipment.status], [200, "BOOKED"]);
+  assert.deepEqual([byDriver.status, byDriver.body.error], [403, "forbidden"], "only the office accepts (owner decision, 3 Dec 2026)");
+  assert.equal(f.store.shipments.get(onDriverOnlyTrip)?.status, "PENDING_CARRIER_ACCEPT");
   assert.equal(f.store.anchorTrips.get(driverOnlyTrip.id)?.assignedVehicleId, undefined, "a driver cannot name a truck");
 });
 

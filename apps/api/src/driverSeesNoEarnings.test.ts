@@ -38,8 +38,7 @@ test("only a driver loses payment.read", () => {
 test("a driver gets 403 on earnings, ledger and payout batches, and no carrier money or payment event anywhere; the office keeps them", async t => {
   const { f, orgId, tokens } = await carrierWithStaff(t);
   const delivered = (await f.book()).body.shipment.id as string;
-  const accepted = await f.request(`/v1/pilot/carrier/shipments/${delivered}/accept`, "POST", {}, tokens.driver);
-  assert.equal(accepted.status, 200);
+  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${delivered}/accept`, "POST", {}, tokens.ownerDriver)).status, 200);
   const refunded = (await f.book()).body.shipment.id as string;
   assert.equal((await f.request(`/v1/pilot/carrier/shipments/${refunded}/accept`, "POST", {}, tokens.ownerDriver)).status, 200);
   startTestTrip(f.store, delivered);
@@ -63,7 +62,7 @@ test("a driver gets 403 on earnings, ledger and payout batches, and no carrier m
   };
   assert.equal(((await get("/v1/pilot/carrier/shipments", tokens.driver)).shipments as unknown[]).length, 2, "the driver sees both shipments");
   const driverSees = [
-    accepted.body, delivery.body,
+    delivery.body,
     await get("/v1/pilot/carrier/shipments", tokens.driver),
     await get(`/v1/pilot/carrier/shipments?anchorTripId=${f.trip.id}`, tokens.driver),
     await get(`/shipments/${delivered}/tracking`, tokens.driver),
@@ -95,7 +94,7 @@ test("a driver gets 403 on earnings, ledger and payout batches, and no carrier m
 test("a driver gets no payout dates or payment hold, even once delivered; the office, finance and ops keep them, and the shipper keeps only its payment hold", async t => {
   const { f, tokens } = await carrierWithStaff(t);
   const id = (await f.book()).body.shipment.id as string;
-  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${id}/accept`, "POST", {}, tokens.driver)).status, 200);
+  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${id}/accept`, "POST", {}, tokens.ownerDriver)).status, 200);
   startTestTrip(f.store, id);
   addTestPodPhoto(f.store, id);
   assert.equal((await f.request(`/shipments/${id}/driver-pod`, "POST", {}, tokens.driver)).status, 200);
@@ -151,7 +150,7 @@ test("pay fields with no branch of their own are dropped for a driver and kept f
 test("a payment notice written to a driver before 15 Oct is never returned to them", async t => {
   const { f, orgId, driver, tokens } = await carrierWithStaff(t);
   const shipmentId = (await f.book()).body.shipment.id as string;
-  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${shipmentId}/accept`, "POST", {}, tokens.driver)).status, 200);
+  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${shipmentId}/accept`, "POST", {}, tokens.ownerDriver)).status, 200);
   const before = await f.request("/v1/notifications", "GET", undefined, tokens.driver);
   const groupedBefore = await f.request("/v1/notifications/shipments", "GET", undefined, tokens.driver);
   // Rows from before the owner's decision still sit in the store, addressed to the driver.
@@ -177,7 +176,7 @@ test("a payment notice written to a driver before 15 Oct is never returned to th
 test("a stored payment notice cannot be opened or marked read by a driver or dispatcher; the owner's can", async t => {
   const { f, orgId, driver, tokens } = await carrierWithStaff(t);
   const shipmentId = (await f.book()).body.shipment.id as string;
-  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${shipmentId}/accept`, "POST", {}, tokens.driver)).status, 200);
+  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${shipmentId}/accept`, "POST", {}, tokens.ownerDriver)).status, 200);
   const memberWith = (role: string) => [...f.store.memberships.values()].find(m => m.orgId === orgId && m.role === role)!.userId;
   const dispatcherId = memberWith("DISPATCHER");
   const ownerId = memberWith("OWNER");
@@ -206,7 +205,7 @@ test("a stored payment notice cannot be opened or marked read by a driver or dis
 test("a driver's refused delivery confirmation says nothing of the payment's state", async t => {
   const { f, tokens } = await carrierWithStaff(t);
   const shipmentId = (await f.book()).body.shipment.id as string;
-  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${shipmentId}/accept`, "POST", {}, tokens.driver)).status, 200);
+  assert.equal((await f.request(`/v1/pilot/carrier/shipments/${shipmentId}/accept`, "POST", {}, tokens.ownerDriver)).status, 200);
   // The payment has not gone through: a Razorpay order still waiting for the shipper.
   const shipment = f.store.shipments.get(shipmentId)!;
   const payment = f.store.payments.get(shipment.paymentId)!;

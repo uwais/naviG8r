@@ -37,10 +37,10 @@ const twoTrucks = {
   'drivers': <Object>[],
 };
 
-/// The office holds trip.assign; a driver does not. Both may accept on an approved carrier.
+/// The office holds trip.assign and accepts on an approved carrier; a driver does neither (owner, 3 Dec 2026).
 void signInAs({required bool office}) => signInAsCarrierLogin(
     office: office,
-    alsoAllowed: ['carrier.offer_accept', if (office) 'trip.assign']);
+    alsoAllowed: [if (office) ...['carrier.offer_accept', 'trip.assign']]);
 
 Map<String, dynamic> pendingShipment({String? tripTruck}) => {
       ...shipmentOnTripA(status: 'PENDING_CARRIER_ACCEPT'),
@@ -127,12 +127,11 @@ Finder inSheet(Finder finder) =>
 FilledButton sheetPrimary(WidgetTester tester, String label) => tester
     .widget<FilledButton>(inSheet(find.widgetWithText(FilledButton, label)));
 
-/// Opens the booking and taps Accept: "Accept" for the office, "Accept booking" on a driver's screen.
-Future<void> tapAcceptOnBooking(WidgetTester tester,
-    {String label = 'Accept'}) async {
+/// Opens the booking and taps the office's Accept.
+Future<void> tapAcceptOnBooking(WidgetTester tester) async {
   await mountScreen(
       tester, const DriverShipmentDetailScreen(shipmentId: 'shipment-a'));
-  await tester.tap(find.widgetWithText(FilledButton, label));
+  await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
   await tester.pumpAndSettle();
 }
 
@@ -319,15 +318,6 @@ void main() {
   });
 
   group('Accept with one tap, as before', () {
-    testWidgets('for a driver: no sheet and no truck sent', (tester) async {
-      signInAs(office: false);
-      final requests = answer();
-      await tapAcceptOnBooking(tester, label: 'Accept booking');
-      expect(find.text(sheetTitle), findsNothing);
-      expect(requests.acceptBodies, [null]);
-      expect(requests.fleetLoads, 0);
-    });
-
     testWidgets('for the office when the trip already names its truck',
         (tester) async {
       signInAs(office: true);
