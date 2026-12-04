@@ -75,8 +75,8 @@ test("once the payment is authorized the carrier gets one New shipper load, with
 
   const booked = notices(carrierUserId, "shipment.booked");
   assert.equal(booked.length, 1);
-  assert.equal(booked[0]!.data.title, "New shipper load");
-  assert.doesNotMatch(String(booked[0]!.data.body), /pa(id|y)/i, "the words say nothing of payment");
+  assert.equal(booked[0]?.data?.title, "New shipper load");
+  assert.doesNotMatch(String(booked[0]?.data?.body), /pa(id|y)/i, "the words say nothing of payment");
   assert.equal(notices(carrierUserId, "payment.status_changed").length, 0, "New shipper load is the one notice");
 
   // A later save with nothing new sends nothing more.
@@ -123,7 +123,7 @@ test("with mock payments the booking can be accepted at once, so the carrier hea
   const { carrierUserId, notices } = bookedTrip();
   const booked = notices(carrierUserId, "shipment.booked");
   assert.equal(booked.length, 1);
-  assert.equal(booked[0]!.data.title, "New shipper load");
+  assert.equal(booked[0]?.data?.title, "New shipper load");
 });
 
 function lateCapture(store: ReturnType<typeof createStore>, shipmentId: string) {

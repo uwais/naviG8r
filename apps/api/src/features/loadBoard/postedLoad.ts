@@ -19,7 +19,8 @@ export type PostedLoad = {
   from: PostedLoadPlace;
   to: PostedLoadPlace;
   weightKg: number;
-  packages: PostedLoadPackages;
+  /** Left out when the shipper gave no size. */
+  packages?: PostedLoadPackages;
   /** Calendar days in India, YYYY-MM-DD. */
   earliestPickupDate: string;
   latestPickupDate: string;
@@ -36,24 +37,16 @@ export type PostedLoad = {
 export type LoadAlertSetting = { userId: string; loadAlertsOn: boolean; updatedAtUtcMs: number };
 
 export const MAX_OPEN_LOADS_PER_SHIPPER = 10;
-export const MAX_DAYS_TO_EARLIEST_PICKUP = 7;
-export const MAX_PICKUP_WINDOW_DAYS = 3;
 // Each post alerts every carrier office and each route alerts the shipper, so both are capped per hour. Counted from
 // what was made, as conversation messages are, so a refused attempt never uses one up.
 export const MAX_POSTS_PER_USER_PER_HOUR = 10;
 export const MAX_ROUTES_PER_CARRIER_PER_HOUR = 20;
 
 const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Today in India, YYYY-MM-DD: pickup dates are India calendar days. */
 export function indiaToday(nowUtcMs: number): string {
   return new Date(nowUtcMs + INDIA_OFFSET_MS).toISOString().slice(0, 10);
-}
-
-/** Whole days from one YYYY-MM-DD to another; negative when the second is earlier. */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 }
 
 /** Its latest pickup day is over in India, so no truck can collect it in its window. */

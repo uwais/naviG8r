@@ -34,11 +34,12 @@ page's other cards. Read only; it reads `GET /ops/posted-loads`.
 | File | What it does |
 |---|---|
 | `posted_load_words.dart` | The plain words both sides use for a posted load: route, size, pickup days, state label, and India calendar days |
-| `post_a_load.dart` | Shipper: the Post a load form, opened from a route search that found nothing (`LoadToPost` carries the search in memory) |
+| `post_a_load.dart` | Shipper: the Post a load form, opened from a route search that found nothing (`LoadToPost` carries the search in memory). Size is optional; each problem shows at its field and Post load scrolls to the first |
 | `my_loads.dart` | Shipper: My loads, each load with the trips carriers added; Book opens today's `/customer/book` for that trip |
+| `my_loads_row.dart` | Shipper: the My loads row on Home (under Book a trip for new goods) and first in each Book a trip view, for logins with `load.create` |
 | `load_board_screen.dart` | Carrier office: the board, opened from the office's Load Board tab. `seesLoadBoard()` is the office check (`trip.assign`) |
 | `trip_for_load.dart` | Carrier office: what today's Add a trip form gets for a load (`LoadForTrip`), the line above the form, and the server's refusals in words |
-| `load_alerts_switch.dart` | Carrier office: the Load alerts on or off switch on the Company screen |
+| `load_alerts_switch.dart` | Carrier office: the Load alerts on or off switch, shown at the top of the Load Board and on Profile. Both read and save the one `/v1/me/settings` value |
 
 Wiring outside the folder: the Post a load button is in `_NoMatchBox` (`shipper/find_a_lane.dart`); the routes
 `/customer/post-load` and `/customer/loads` are in `shipper/shipper_routes.dart`, `/driver/load-board` and
@@ -109,6 +110,12 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 - **Under flutter test the shared pin drawing never finishes.** `placePinIcons()` starts once, inside one test's fake
   time, so maps in tests keep Google's fallback pins. Test the drawing with `tester.runAsync(drawPlacePinIcons)`; awaiting
   the shared one hangs the run and the per-test timeout does not stop it.
+- **Every box where someone types a weight or truck capacity in kg holds commas** ("1,00,000", `WeightDigitGrouping`
+  in `shipper/weight_box.dart`): Search by route, Post a load and Book a trip's Weight; Truck capacity at company
+  sign-up and on Invite driver; the truck sheet's Capacity; Add a trip's Capacity, for a load too. Read them with
+  `typedWeightKg`, and fill one with `weightBoxText`: `int.tryParse` on the box reads "90,000" as no weight, and the
+  person gets "Enter a weight greater than 0 kg." for a weight they typed. A new weight box needs both, or the same
+  bug comes back. The grouping box refuses any key but a digit or comma: dropping a "." turned 2.5 into 25.
 
 - **The data file is version 8.** `persistence.ts` reads versions 1 to 8 and always writes 8. A server built before the
   Load Board refuses a version 8 file (`unsupported_store_version`), so rolling back past this change needs the file

@@ -13,7 +13,8 @@
 #
 # IMPORTANT:
 # - Alpha/Beta/Production are Render environments, NOT Git branches.
-# - All services below are image-backed; Render does not build from Git.
+# - Alpha/Beta/Production application services are image-backed; Render does not build those from Git.
+# - navig8r-us-prototype is a Git-built static site in the production environment (see below).
 # - Environment tags (:alpha/:beta/:production) are moving pointers.
 # - The release identity is the exact image digest, which GitHub Actions
 #   passes to the Render deploy hook.
@@ -334,3 +335,25 @@ projects:
                 value: https://navig8r-customer-web-image.onrender.com
               - key: VITE_TURNSTILE_SITE_KEY
                 sync: false
+
+          # ------------------------------------------------------------
+          # US prototype  -  Git-built static site (not image-backed).
+          # Exception to the GHCR release model above. Render builds
+          # from apps/us-prototype on this repo. It is not part of the
+          # Alpha/Beta/Production image pipeline. Do not attach a
+          # custom domain here until DNS is ready (follow-up).
+          # ------------------------------------------------------------
+          - type: web
+            name: navig8r-us-prototype
+            runtime: static
+            rootDir: apps/us-prototype
+            buildCommand: npm ci && npm run build
+            staticPublishPath: dist
+            autoDeployTrigger: commit
+            buildFilter:
+              paths:
+                - apps/us-prototype/**
+            routes:
+              - type: rewrite
+                source: /*
+                destination: /index.html
