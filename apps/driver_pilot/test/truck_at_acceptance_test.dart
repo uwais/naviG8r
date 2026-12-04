@@ -356,6 +356,21 @@ void main() {
       ]);
     });
 
+    testWidgets('when every truck carries less than the trip, the reason says so',
+        (tester) async {
+      signInAs(office: true);
+      answer(tripCapacityKg: 5000, fleet: {
+        'vehicles': [
+          {'id': 'vehicle-1', 'registrationNumber': 'UP 1 345', 'vehicleClass': 'MEDIUM', 'capacityKg': 1000},
+        ],
+        'drivers': <Object>[],
+      });
+      await tapAcceptOnBooking(tester);
+      expect(sheetPrimary(tester, acceptWithTruck).onPressed, isNull);
+      expect(inSheet(find.text("None of your trucks carries this trip's weight.")), findsOneWidget);
+      expect(inSheet(find.text(chooseFirst)), findsNothing);
+    });
+
     testWidgets(
         'a truck or trip with no kg (an older server) shows no kg and can be chosen',
         (tester) async {

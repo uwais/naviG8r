@@ -90,6 +90,7 @@ typedef _TruckChoice = ({Map<String, dynamic>? truck});
 const _chooseFirstReason = 'Choose a truck first.';
 // With no truck list there is nothing to choose, so the reason says how to get the list.
 const _trucksDidNotLoadReason = 'Tap Try again to load your trucks.';
+const _noTruckCarriesTripReason = "None of your trucks carries this trip's weight.";
 
 /// "Which truck carries this trip?": one row per truck of the carrier, in the portal's form, none chosen until the
 /// office chooses (spec: nothing preselected). A truck that carries less than the trip is shown but cannot be
@@ -240,7 +241,9 @@ class _TruckChoiceSheetState extends State<_TruckChoiceSheet> {
           ? null
           : _failed
               ? _trucksDidNotLoadReason
-              : _chooseFirstReason,
+              : _trucks.isNotEmpty && _trucks.every(_carriesLessThanTrip)
+                  ? _noTruckCarriesTripReason
+                  : _chooseFirstReason,
     );
   }
 }
