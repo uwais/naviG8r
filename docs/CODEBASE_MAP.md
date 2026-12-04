@@ -68,7 +68,7 @@ Used by Search by route (`shipper/find_a_lane.dart`), Book this trip (`shipper/b
 
 | File | What it does |
 |---|---|
-| `apps/api/src/tripFitsCompanyTrucks.ts` | Refuses a new trip that no active truck of the company can carry (same size or bigger, enough kg), and a truck named for a trip that carries less than the trip offers. Called from `publishAnchorTripAsPilotDriver` and `truckToNameWhileAccepting` (`services.ts`) and `assignTrip` (`tripAssignment.ts`). Tests: `tripFitsCompanyTrucks.test.ts` |
+| `apps/api/src/tripFitsCompanyTrucks.ts` | Refuses a new trip that no active truck of the company can carry (same size or bigger, enough kg), a truck newly named for a trip that carries less than the trip offers (keeping the trip's own truck is not checked, for trips from before the rule), and lowering a truck's kg below an unfinished trip it is on. Called from `publishAnchorTripAsPilotDriver`, `truckToNameWhileAccepting` and `updatePilotDriverVehicle` (`services.ts`) and `assignTrip` (`tripAssignment.ts`). Tests: `tripFitsCompanyTrucks.test.ts` |
 
 The app side is in `DriverPublishTripScreen` (`driver_flow.dart`): a login with `trip.assign` reads
 `GET /v1/pilot/carrier/fleet` once, offers the size buttons up to its biggest truck, and names the biggest truck's kg

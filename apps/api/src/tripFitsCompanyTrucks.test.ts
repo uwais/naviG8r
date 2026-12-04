@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { httpFixture } from "../test/httpFixtures.ts";
 import { inviteCarrierDriver, registerCustomerUser } from "./services.ts";
 import { markInactive } from "./softDelete.ts";
+import { kilogramsLabel } from "./tripFitsCompanyTrucks.ts";
 import type { VehicleClass } from "./types.ts";
 
 type Fixture = Awaited<ReturnType<typeof httpFixture>>;
@@ -37,7 +38,7 @@ test("a trip bigger than every truck is refused, naming the biggest truck; nothi
   addTruck(f, "SMALL", 100_000);
   const grouped = await f.request(publishRoute, "POST", lane(f, "LARGE", 2000), f.tokens.carrierA);
   assert.equal(grouped.body.detail, "None of your trucks can carry this. Your biggest truck is a Medium truck that carries 1,000 kg.",
-    "the biggest truck is the biggest size first");
+    "with no truck of the trip's size or bigger, the biggest size is named");
   f.store.vehicles.set(f.carrierA.vehicle.id, markInactive(f.store.vehicles.get(f.carrierA.vehicle.id)!, Date.now(), "TEST"));
   const indianGrouping = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 500), f.tokens.carrierA);
   assert.equal(indianGrouping.body.detail, "None of your trucks can carry this. Your biggest truck is a Small truck that carries 1,00,000 kg.");
@@ -132,4 +133,81 @@ test("naming a truck that carries less than the trip offers is refused when acce
   const accepted = await accept(bigTruckId);
   assert.equal(accepted.status, 200);
   assert.equal(f.store.anchorTrips.get(tripId)?.assignedVehicleId, bigTruckId);
+});
+
+test("a trip named on a too-small truck before this rule keeps that truck while its driver changes", async t => {
+  const f = await httpFixture(t);
+  const { driverUserId, tripId } = await fleetWithBigTrip(f);
+  // Written directly: a Medium 5,000 kg trip on the owner's 1,000 kg truck, named before the rule existed.
+  f.store.anchorTrips.set(tripId, { ...f.store.anchorTrips.get(tripId)!, assignedVehicleId: f.carrierA.vehicle.id, assignedDriverUserId: f.carrierA.user.id });
+  const route = `/v1/pilot/anchor-trips/${tripId}/assignment`;
+  const driverOnly = await f.request(route, "POST", { vehicleId: f.carrierA.vehicle.id, driverUserId }, f.tokens.carrierA);
+  assert.equal(driverOnly.status, 200, "only the driver changed");
+  assert.deepEqual([f.store.anchorTrips.get(tripId)?.assignedVehicleId, f.store.anchorTrips.get(tripId)?.assignedDriverUserId], [f.carrierA.vehicle.id, driverUserId]);
+
+  const otherSmall = addTruck(f, "MEDIUM", 2000);
+  const changed = await f.request(route, "POST", { vehicleId: otherSmall, driverUserId }, f.tokens.carrierA);
+  assert.deepEqual([changed.status, changed.body.detail], [409, "This truck carries 2,000 kg. The trip offers 5,000 kg. Choose a bigger truck."],
+    "changing to another truck is checked");
+  assert.equal(f.store.anchorTrips.get(tripId)?.assignedVehicleId, f.carrierA.vehicle.id);
+
+  // Accepting onto that trip keeps its truck: a vehicleId is ignored when the trip names one, so nothing is checked.
+  const booking = await f.book(f.tokens.shipperA, { anchorTripId: tripId });
+  assert.equal(booking.status, 201);
+  const accepted = await f.request(`/v1/pilot/carrier/shipments/${booking.body.shipment.id}/accept`, "POST", { vehicleId: otherSmall }, f.tokens.carrierA);
+  assert.equal(accepted.status, 200);
+  assert.equal(f.store.anchorTrips.get(tripId)?.assignedVehicleId, f.carrierA.vehicle.id);
+});
+
+test("an owner cannot lower a truck's kilograms below an unfinished trip it is named on", async t => {
+  const f = await httpFixture(t);
+  const editKilograms = (vehicleCapacityKg: number) => f.request("/v1/pilot/me/vehicle", "PATCH", { vehicleCapacityKg }, f.tokens.carrierA);
+  assert.equal((await editKilograms(5000)).status, 200, "raising is never refused");
+  // A solo owner-operator's trip is named on their own truck when it is added.
+  const published = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 5000), f.tokens.carrierA);
+  assert.equal(published.status, 201);
+  const tripId = published.body.trip.id as string;
+  assert.equal(f.store.anchorTrips.get(tripId)?.assignedVehicleId, f.carrierA.vehicle.id, "precondition: the trip names the truck");
+
+  const refused = await editKilograms(4000);
+  assert.deepEqual(
+    [refused.status, refused.body.error, refused.body.detail, refused.body.field],
+    [409, "truck_too_small_for_trip", "This truck is on a trip that offers 5,000 kg. Enter 5,000 kg or more.", "vehicleCapacityKg"],
+  );
+  assert.equal(f.store.vehicles.get(f.carrierA.vehicle.id)?.capacityKg, 5000, "nothing saved");
+  const registration = await f.request("/v1/pilot/me/vehicle", "PATCH", { vehicleRegistrationNumber: "TEST-A3" }, f.tokens.carrierA);
+  assert.equal(registration.status, 200, "other fields still change");
+  assert.equal((await editKilograms(5000)).status, 200, "the trip's own kilograms are enough");
+
+  // A trip from before this rule offers more than the truck carries: raising toward it is not refused.
+  f.store.anchorTrips.set(tripId, { ...f.store.anchorTrips.get(tripId)!, capacityKg: 9000 });
+  assert.equal((await editKilograms(6000)).status, 200);
+  assert.equal((await editKilograms(5500)).status, 409, "lowering still is");
+
+  f.store.anchorTrips.set(tripId, { ...f.store.anchorTrips.get(tripId)!, status: "COMPLETED" });
+  assert.equal((await editKilograms(500)).status, 200, "a finished trip holds nothing");
+});
+
+test("the refusal names the truck with the most kilograms of the trip's size or bigger", async t => {
+  const f = await httpFixture(t);
+  addTruck(f, "MEDIUM", 8000);
+  addTruck(f, "LARGE", 5000);
+  const refused = await f.request(publishRoute, "POST", lane(f, "MEDIUM", 9000), f.tokens.carrierA);
+  assert.equal(refused.body.detail, "None of your trucks can carry this. Your biggest truck is a Medium truck that carries 8,000 kg.",
+    "a Medium trip can lower to 8,000 kg, not only to the Large truck's 5,000 kg");
+  const large = await f.request(publishRoute, "POST", lane(f, "LARGE", 6000), f.tokens.carrierA);
+  assert.equal(large.body.detail, "None of your trucks can carry this. Your biggest truck is a Large truck that carries 5,000 kg.");
+});
+
+test("kilograms are grouped the Indian way", () => {
+  assert.equal(kilogramsLabel(100000), "1,00,000 kg");
+  assert.equal(kilogramsLabel(1000), "1,000 kg");
+});
+
+test("the retired POST /anchor-trips answers 410 and publishes nothing, so the rule does not need to cover it", async t => {
+  const f = await httpFixture(t);
+  const before = tripCount(f);
+  const legacy = await f.request("/anchor-trips", "POST", { carrierId: f.carrierA.org.id, originCity: "A", destCity: "B", windowStart: "2099-10-16", windowEnd: "2099-10-17", vehicleClass: "LARGE", capacityKg: 10_000 }, f.tokens.carrierA);
+  assert.deepEqual([legacy.status, legacy.body.error], [410, "legacy_route_retired"]);
+  assert.equal(tripCount(f), before);
 });

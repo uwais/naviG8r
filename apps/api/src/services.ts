@@ -54,7 +54,7 @@ import { isActiveEntity, markInactive } from "./softDelete.ts";
 import { assignedDriverMaySee, assignedTruckNumber, soloOwnerOperatorAssignment, tripAssignmentDisplay, truckOnUnfinishedTrip } from "./tripAssignmentRules.ts";
 import { shipmentsBlockingStart } from "./ewayBillStartGate.ts";
 import { leaveWindowEnded } from "./tripLeaveWindow.ts";
-import { requireTruckCarriesTrip, requireTruckForNewTrip } from "./tripFitsCompanyTrucks.ts";
+import { requireLoweredCapacityStillCarriesTrips, requireTruckCarriesTrip, requireTruckForNewTrip } from "./tripFitsCompanyTrucks.ts";
 
 function nowUtcMs(): number {
   return Date.now();
@@ -1073,6 +1073,7 @@ export function updatePilotDriverVehicle(
   if (hasCap) {
     const cap = Number(params.vehicleCapacityKg);
     if (!weightKgInRange(cap)) throw new Error("invalid_vehicleCapacityKg");
+    requireLoweredCapacityStillCarriesTrips(store, vehicle, cap);
     capacityKg = cap;
   }
 

@@ -34,7 +34,11 @@ export function assignedDriverMaySee(store: Store, principal: Pick<Principal, "i
  * A cancelled trip is finished; one its carrier asked to cancel still has shippers booked.
  */
 export function truckOnUnfinishedTrip(store: Store, vehicleId: string): boolean {
-  return [...store.anchorTrips.values()].some((trip) =>
+  return unfinishedTripsOfTruck(store, vehicleId).length > 0;
+}
+
+export function unfinishedTripsOfTruck(store: Store, vehicleId: string): AnchorTrip[] {
+  return [...store.anchorTrips.values()].filter((trip) =>
     trip.assignedVehicleId === vehicleId && trip.status !== "COMPLETED" && trip.status !== "CANCELLED" && isActiveEntity(trip));
 }
 

@@ -37,7 +37,8 @@ export function assignTrip(store: Store, tripId: string, input: Record<string, u
   if (!vehicle || !isActiveEntity(vehicle) || vehicle.orgId !== trip.carrierId) {
     throw new ApiError("invalid_trip_assignment", { detail: "Choose a truck from your own fleet.", field: "vehicleId" });
   }
-  requireTruckCarriesTrip(vehicle, trip);
+  // Keeping the trip's own truck is not checked, so a trip named before this rule can still change its driver.
+  if (vehicle.id !== trip.assignedVehicleId) requireTruckCarriesTrip(vehicle, trip);
   const chosenDriver = input.driverUserId;
   const driverUserId = typeof chosenDriver === "string" ? chosenDriver : "";
   if (!drivesForCarrier(store, driverUserId, trip.carrierId)) {
