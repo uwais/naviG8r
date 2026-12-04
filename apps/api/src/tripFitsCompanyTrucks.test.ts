@@ -88,7 +88,7 @@ test("a deleted truck does not count, and a company with no trucks is told to ad
   const noTrucks = await f.request(publishRoute, "POST", lane(f, "SMALL", 100), f.tokens.carrierA);
   assert.deepEqual(
     [noTrucks.status, noTrucks.body.error, noTrucks.body.detail],
-    [409, "company_has_no_trucks", "Add a truck before adding a trip. To add a truck, invite its driver from Profile."],
+    [409, "company_has_no_trucks", "Add a truck before adding a trip. To add a truck, add its driver with Add driver on Profile."],
   );
   assert.equal(tripCount(f), before);
 });
@@ -148,7 +148,7 @@ test("naming a truck that carries less than the trip offers is refused when acce
 test("a trip named on a too-small truck before this rule keeps that truck while its driver changes", async t => {
   const f = await httpFixture(t);
   const { driverUserId, tripId } = await fleetWithBigTrip(f);
-  // Written directly: a Medium 5,000 kg trip on the owner's 1,000 kg truck, named before the rule existed.
+  // Written directly: a Large 5,000 kg trip on the owner's 1,000 kg truck, named before the rule existed.
   f.store.anchorTrips.set(tripId, { ...f.store.anchorTrips.get(tripId)!, assignedVehicleId: f.carrierA.vehicle.id, assignedDriverUserId: f.carrierA.user.id });
   const route = `/v1/pilot/anchor-trips/${tripId}/assignment`;
   const driverOnly = await f.request(route, "POST", { vehicleId: f.carrierA.vehicle.id, driverUserId }, f.tokens.carrierA);

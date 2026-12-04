@@ -5653,7 +5653,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
           // A server from before 3 Dec 2026 sends no capacityKg; such a truck is left out, so with none left
           // every size shows and no hint.
           if (vehicle is Map &&
-              _sizeRank(vehicle["vehicleClass"]) >= 0 &&
+              _sizeIndex(vehicle["vehicleClass"]) >= 0 &&
               vehicle["capacityKg"] is num &&
               (vehicle["capacityKg"] as num) > 0)
             (
@@ -5673,7 +5673,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
     } catch (_) {}
   }
 
-  static int _sizeRank(Object? size) =>
+  static int _sizeIndex(Object? size) =>
       _truckSizes.indexWhere((choice) => choice.value == size);
 
   /// Only the sizes of the company's own trucks (owner, round 6); all three when its trucks are unknown or it has none.
@@ -5695,7 +5695,7 @@ class _DriverPublishTripScreenState extends State<DriverPublishTripScreen> {
         trucks.where((truck) => truck.size == size).map((truck) => truck.capacityKg);
     if (sameSize.isEmpty) return null;
     final biggestKg = sameSize.reduce((a, b) => a > b ? a : b);
-    final sizeWord = _truckSizes[_sizeRank(size)].label;
+    final sizeWord = _truckSizes[_sizeIndex(size)].label;
     return "Your biggest $sizeWord truck carries ${formatKg(biggestKg)}.";
   }
 

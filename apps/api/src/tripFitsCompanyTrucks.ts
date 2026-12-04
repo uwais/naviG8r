@@ -20,7 +20,7 @@ export function requireTruckForNewTrip(store: Store, carrierId: string, tripSize
   }
   const trucks = [...store.vehicles.values()].filter((truck) => truck.orgId === carrierId && isActiveEntity(truck));
   if (trucks.length === 0) {
-    throw new ApiError("company_has_no_trucks", { detail: "Add a truck before adding a trip. To add a truck, invite its driver from Profile." }, 409);
+    throw new ApiError("company_has_no_trucks", { detail: "Add a truck before adding a trip. To add a truck, add its driver with Add driver on Profile." }, 409);
   }
   const sizeWord = SIZE_WORDS[tripSize as VehicleClass];
   const sameSize = trucks.filter((truck) => truck.vehicleClass === tripSize);
