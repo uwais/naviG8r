@@ -107,6 +107,8 @@ test("the fleet list gives owners trucks and driver names, never phone numbers; 
   const fleet = await f.request("/v1/pilot/carrier/fleet", "GET", undefined, f.tokens.carrierA);
   assert.equal(fleet.status, 200);
   assert.deepEqual(ids((fleet.body.vehicles as Array<{ id: string }>)), [f.carrierA.vehicle.id, first.vehicleId, second.vehicleId].sort());
+  assert.deepEqual((fleet.body.vehicles as Array<{ capacityKg: number }>).map((vehicle) => vehicle.capacityKg), [1000, 1000, 1000],
+    "Add a trip reads each truck's kilograms");
   assert.deepEqual((fleet.body.drivers as Array<{ userId: string }>).map((driver) => driver.userId).sort(), [f.carrierA.user.id, first.userId, second.userId].sort());
   const text = JSON.stringify(fleet.body);
   for (const phone of ["8000000003", "8000000013", "8000000014"]) assert.equal(text.includes(phone), false, `${phone} stays on the server`);

@@ -55,12 +55,15 @@ class Requests {
 
 /// Answers the carrier screens' requests: the shipment list, the trip, the truck list and Accept. The trip
 /// ends up with [tripTruckAfterAccept] when given, as the server sends it, or else with the chosen truck; the
-/// list then holds the booking as accepted with that truck.
+/// list then holds the booking as accepted with that truck. With [acceptRefusal], Accept is answered with a 409
+/// carrying it, and nothing is accepted. [tripCapacityKg] is the trip's kilograms, when the trip sends them.
 Requests answer(
     {Map<String, dynamic>? shipment,
     Object fleet = twoTrucks,
     int fleetStatus = 200,
-    String? tripTruckAfterAccept}) {
+    String? tripTruckAfterAccept,
+    Map<String, dynamic>? acceptRefusal,
+    int? tripCapacityKg}) {
   final requests = Requests();
   final listed = shipment ?? pendingShipment();
   const registrations = {'vehicle-1': 'UP 1 345', 'vehicle-2': 'KA02XY9999'};
@@ -78,6 +81,7 @@ Requests answer(
 
   api.dio.httpClientAdapter = MockApiAdapter((request) {
     if (request.method == 'POST') {
+      if (acceptRefusal != null) return jsonResponse(acceptRefusal, 409);
       requests.acceptBodies.add(request.data);
       return jsonResponse({
         'shipment': {
@@ -101,6 +105,7 @@ Requests answer(
         'trip': {
           'id': 'trip-a',
           'status': 'OPEN',
+          if (tripCapacityKg != null) 'capacityKg': tripCapacityKg,
           if (namedTrucks.isNotEmpty) 'assignedVehicleId': namedTrucks.first,
         }
       });
@@ -296,6 +301,89 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing,
           reason: 'vehicle-1 is registered as "UP 1 345"');
       expect(find.text(acceptedWith('UP010345')), findsOneWidget);
+    });
+
+    testWidgets("a truck too small for the trip shows the server's sentence",
+        (tester) async {
+      signInAs(office: true);
+      const sentence =
+          'This truck carries 1,000 kg. The trip offers 5,000 kg. Choose a bigger truck.';
+      answer(acceptRefusal: {
+        'error': 'truck_too_small_for_trip',
+        'detail': sentence,
+        'field': 'vehicleId'
+      });
+      await tapAcceptOnBooking(tester);
+      await tester.tap(inSheet(find.text('UP010345')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept with UP010345'));
+      await tester.pumpAndSettle();
+      expect(find.text(sentence), findsOneWidget,
+          reason: 'hand test: the office learns why, not "Something went wrong"');
+      expect(find.textContaining('Accepted with'), findsNothing);
+    });
+
+    testWidgets(
+        'each truck shows its kg, and one that carries less than the trip cannot be chosen',
+        (tester) async {
+      signInAs(office: true);
+      final requests = answer(tripCapacityKg: 5000, fleet: {
+        'vehicles': [
+          {'id': 'vehicle-1', 'registrationNumber': 'UP 1 345', 'vehicleClass': 'MEDIUM', 'capacityKg': 1000},
+          {'id': 'vehicle-2', 'registrationNumber': 'KA02XY9999', 'vehicleClass': 'LARGE', 'capacityKg': 100000},
+        ],
+        'drivers': <Object>[],
+      });
+      await tapAcceptOnBooking(tester);
+      expect(inSheet(find.text('Medium truck · Carries 1,000 kg, less than this trip')), findsOneWidget);
+      expect(inSheet(find.text('Large truck · Carries 1,00,000 kg')), findsOneWidget,
+          reason: 'Indian grouping, as the app shows other weights');
+      RadioListTile<String> row(String truck) => tester.widget(find.ancestor(
+          of: inSheet(find.text(truck)), matching: find.byType(RadioListTile<String>)));
+      expect(row('UP010345').onChanged, isNull);
+      expect(row('KA02XY9999').groupValue, isNull, reason: 'nothing preselected');
+      await tester.tap(inSheet(find.text('UP010345')));
+      await tester.pumpAndSettle();
+      expect(sheetPrimary(tester, acceptWithTruck).onPressed, isNull,
+          reason: 'tapping the small truck chooses nothing');
+      await tester.tap(inSheet(find.text('KA02XY9999')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept with KA02XY9999'));
+      await tester.pumpAndSettle();
+      expect(requests.acceptBodies, [
+        {'vehicleId': 'vehicle-2'}
+      ]);
+    });
+
+    testWidgets('when every truck carries less than the trip, the reason says so',
+        (tester) async {
+      signInAs(office: true);
+      answer(tripCapacityKg: 5000, fleet: {
+        'vehicles': [
+          {'id': 'vehicle-1', 'registrationNumber': 'UP 1 345', 'vehicleClass': 'MEDIUM', 'capacityKg': 1000},
+        ],
+        'drivers': <Object>[],
+      });
+      await tapAcceptOnBooking(tester);
+      expect(sheetPrimary(tester, acceptWithTruck).onPressed, isNull);
+      expect(inSheet(find.text("None of your trucks carries this trip's weight. On the trip, tap Ask NaviG8r to cancel.")), findsOneWidget);
+      expect(inSheet(find.text(chooseFirst)), findsNothing);
+    });
+
+    testWidgets(
+        'a truck or trip with no kg (an older server) shows no kg and can be chosen',
+        (tester) async {
+      signInAs(office: true);
+      final requests = answer(tripCapacityKg: 5000);
+      await tapAcceptOnBooking(tester);
+      expect(inSheet(find.textContaining('Carries')), findsNothing);
+      await tester.tap(inSheet(find.text('UP010345')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept with UP010345'));
+      await tester.pumpAndSettle();
+      expect(requests.acceptBodies, [
+        {'vehicleId': 'vehicle-1'}
+      ]);
     });
 
     testWidgets(
