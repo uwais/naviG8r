@@ -73,10 +73,16 @@ function tellShippersTheTruckChanged(store: Store, trip: AnchorTrip): void {
   }
 }
 
-/** The pickers' choices for the caller's own carrier. Names only: no phone numbers leave the server here. */
+/** The last 4 digits tell two people with the same name apart; the full number never leaves the server here. */
+function phoneLastFour(phone: string | undefined): string | undefined {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  return digits.length >= 4 ? digits.slice(-4) : undefined;
+}
+
+/** The pickers' choices for the caller's own carrier: trucks with their capacity, names, and the last 4 phone digits when on record. */
 export function carrierFleet(store: Store): {
   vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string; capacityKg: number }>;
-  drivers: Array<{ userId: string; displayName: string }>;
+  drivers: Array<{ userId: string; displayName: string; phoneLastFour?: string }>;
 } {
   const carrierId = requirePermission(store, "trip.assign").organizationId;
   const vehicles = [...store.vehicles.values()]
@@ -85,7 +91,11 @@ export function carrierFleet(store: Store): {
     .sort((a, b) => a.registrationNumber.localeCompare(b.registrationNumber));
   const drivers = [...store.memberships.values()]
     .filter((membership) => membership.orgId === carrierId && drivesForCarrier(store, membership.userId, carrierId))
-    .map((membership) => ({ userId: membership.userId, displayName: store.users.get(membership.userId)?.fullName ?? "" }))
+    .map((membership) => {
+      const user = store.users.get(membership.userId);
+      const lastFour = phoneLastFour(user?.phone);
+      return { userId: membership.userId, displayName: user?.fullName ?? "", ...(lastFour ? { phoneLastFour: lastFour } : {}) };
+    })
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
   return { vehicles, drivers };
 }

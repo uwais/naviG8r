@@ -37,7 +37,8 @@ void main() {
           transporterIdHelperText, contains('Shippers put it on their e-way bills.'));
       expect(find.text('Trucks (2)'), findsOneWidget);
       expect(find.text('KA05CD9012'), findsOneWidget);
-      expect(find.text('Large truck'), findsOneWidget, reason: 'size in words');
+      expect(find.text('Large truck · 10,000 kg'), findsOneWidget,
+          reason: 'size in words, then capacity with Indian grouping');
       expect(find.text('Drivers (2)'), findsOneWidget);
       expect(find.text('Synthetic Driver One · Synthetic Driver Two'),
           findsOneWidget);
@@ -54,6 +55,34 @@ void main() {
           reason: 'the office has an Add trip tab; no developer or publish rows');
       expect(find.textContaining('Add a trip'), findsNothing,
           reason: 'the office has an Add trip tab; no add-a-trip row here');
+    });
+
+    testWidgets(
+        'a truck row shows its capacity when known and leaves it off when not',
+        (tester) async {
+      signInWith(Server(allowed: ownerAllowed, fleetAnswer: {
+        'vehicles': [
+          {'id': 'vehicle-1', 'registrationNumber': 'KA01AB1234', 'vehicleClass': 'MEDIUM'},
+          (fleet['vehicles'] as List)[1],
+        ],
+        'drivers': fleet['drivers'],
+      }));
+      await mount(tester, const DriverProfileScreen(),
+          size: const Size(800, 3000));
+      expect(find.text('Large truck · 10,000 kg'), findsOneWidget);
+      expect(find.text('Medium truck'), findsOneWidget,
+          reason: 'this fleet sends no capacity for this truck');
+      expect(find.textContaining(' kg'), findsOneWidget,
+          reason: 'only the truck with a capacity shows one');
+    });
+
+    testWidgets(
+        "with the fleet not loaded, the person's own truck shows the capacity from the session",
+        (tester) async {
+      signInWith(Server(allowed: ownerAllowed, fleetFails: true));
+      await mount(tester, const DriverProfileScreen(),
+          size: const Size(800, 3000));
+      expect(find.text('Medium truck · 1,000 kg'), findsOneWidget);
     });
 
     testWidgets(

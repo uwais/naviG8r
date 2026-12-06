@@ -3052,10 +3052,15 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
     if (saved == true && mounted) await _load();
   }
 
-  /// One truck: its number in the mono face and its size. Only the person's own truck opens, because the one
-  /// truck the app can change is their own (PATCH /v1/pilot/me/vehicle).
-  Widget _truckRow(String registration, Object? size, {VoidCallback? onOpen}) {
-    final sizeWords = _truckSizeWords(size);
+  /// One truck: its number in the mono face, then its size and capacity, such as "Medium truck · 10,000 kg".
+  /// Only the person's own truck opens, because the one truck the app can change is their own
+  /// (PATCH /v1/pilot/me/vehicle).
+  Widget _truckRow(String registration, Object? size, Object? capacityKg,
+      {VoidCallback? onOpen}) {
+    final caption = [
+      _truckSizeWords(size),
+      if (capacityKg is num && capacityKg > 0) formatKg(capacityKg),
+    ].whereType<String>().join(" · ");
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: NvSpace.targetMin),
       child: Padding(
@@ -3066,7 +3071,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(portalTruckNumber(registration),
                   style: NvText.id.copyWith(fontWeight: FontWeight.w600)),
-              if (sizeWords != null) Text(sizeWords, style: NvText.caption),
+              if (caption.isNotEmpty) Text(caption, style: NvText.caption),
             ]),
           ),
           if (onOpen != null)
@@ -3090,11 +3095,13 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
         final registration = _nonEmpty(truck["registrationNumber"]);
         if (registration == null) continue;
         final own = ownId != null && truck["id"] == ownId;
-        rows.add(_truckRow(registration, truck["vehicleClass"],
+        rows.add(_truckRow(
+            registration, truck["vehicleClass"], truck["capacityKg"],
             onOpen: own ? _editOwnTruck : null));
       }
     } else if (ownRegistration != null && ownRegistration.isNotEmpty) {
       rows.add(_truckRow(ownRegistration, DriverSession.vehicleClass,
+          DriverSession.vehicleCapacityKg,
           onOpen: _editOwnTruck));
     }
     // A failed fleet load shows no count and no "no trucks", which would read as an empty fleet.
