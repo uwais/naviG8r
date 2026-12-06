@@ -86,10 +86,10 @@ Future<void> pullDown(WidgetTester tester) async {
 Finder inSheet(Finder finder) =>
     find.descendant(of: find.byType(BottomSheet), matching: finder);
 
-/// A driver of an approved carrier, so Accept, Start and Confirm delivery are on offer.
+/// A driver of an approved carrier, so Start and Confirm delivery are on offer.
 void signInAsApprovedDriver() => signInAsCarrierLogin(
     office: false,
-    alsoAllowed: ['carrier.offer_accept', 'load.status_update', 'pod.upload']);
+    alsoAllowed: ['load.status_update', 'pod.upload']);
 
 const tripInProgress = {
   'trip': {'id': 'trip-a', 'status': 'IN_PROGRESS'}
@@ -130,51 +130,6 @@ void main() {
       expect(find.text('Could not load this booking.'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('Try again'), findsOneWidget);
-    });
-
-    testWidgets(
-        'a shipment that leaves their list after Accept is replaced by the sentence, not kept on screen',
-        (tester) async {
-      signInAsApprovedDriver();
-      var accepted = false;
-      api.dio.httpClientAdapter = MockApiAdapter((request) {
-        if (request.method == 'POST') {
-          accepted = true;
-          return jsonResponse(<String, Object>{});
-        }
-        return jsonResponse({
-          'shipments': accepted
-              ? <Object>[]
-              : [shipmentOnTripA(status: 'PENDING_CARRIER_ACCEPT')]
-        });
-      });
-      await mountScreen(
-          tester, const DriverShipmentDetailScreen(shipmentId: 'shipment-a'));
-      await tester.tap(find.text('Accept booking'));
-      await tester.pumpAndSettle();
-      expect(find.text(notOnYourTrip), findsOneWidget);
-      expect(find.text('Accept booking'), findsNothing,
-          reason: 'the stale screen is gone');
-    });
-
-    testWidgets('is told the trip is no longer theirs when Accept answers 404',
-        (tester) async {
-      signInAsApprovedDriver();
-      api.dio.httpClientAdapter =
-          MockApiAdapter((request) => request.method == 'POST'
-              ? jsonResponse({'error': 'not_found'}, 404)
-              : jsonResponse({
-                  'shipments': [
-                    shipmentOnTripA(status: 'PENDING_CARRIER_ACCEPT')
-                  ]
-                }));
-      // Accept is on the booking screen since the redesign (PR 6), not on the list.
-      await mountScreen(
-          tester, const DriverShipmentDetailScreen(shipmentId: 'shipment-a'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Accept booking'));
-      await tester.pumpAndSettle();
-      expect(find.text(tripNoLongerYours), findsOneWidget);
-      expect(find.textContaining('unavailable'), findsNothing);
     });
 
     testWidgets('when Start answers 404, only the sentence is left on screen',

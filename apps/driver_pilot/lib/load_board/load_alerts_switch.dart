@@ -1,5 +1,6 @@
 // Load alerts on or off for the signed-in person (Load Board phase 1, 4 Nov 2026). On until they turn it off. Only
-// the carrier office gets new-load alerts, so only the office's Company screen shows this.
+// the carrier office gets new-load alerts, so only the office's Load Board and Profile show this. Both read and save
+// the one server setting, and each reads it afresh when its tab opens.
 import "dart:async";
 
 import "package:flutter/material.dart";

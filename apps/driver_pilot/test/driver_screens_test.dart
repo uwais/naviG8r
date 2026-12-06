@@ -110,7 +110,7 @@ void main() {
           reason: 'spec: 56 dp driver primaries');
       expect(tester.getRect(open).bottom, lessThanOrEqualTo(tabsTop(tester)),
           reason: 'spec: the primary action is visible without scrolling');
-      expect(find.text('Other trips'), findsOneWidget,
+      expect(find.text('Your other trips'), findsOneWidget,
           reason: 'the other trips follow, in plain words');
       expect(find.text('Chennai to Bengaluru'), findsOneWidget);
       final later = carrierTrip('trip-later', startsInDays: 2);
@@ -134,6 +134,31 @@ void main() {
       expect(find.text('No trip today.'), findsOneWidget,
           reason: 'copy.md: the empty Today');
       expect(find.text('Your office gives you trips. They show here.'),
+          findsOneWidget);
+      expect(find.text('Your other trips are below.'), findsNothing);
+    });
+
+    // Hand test, 3 Dec 2026: tomorrow's trip sat under Other trips while the card above said the office gives
+    // trips, as if there were none.
+    testWidgets(
+        "with no trip today but one tomorrow, the empty card points down to it and its card says Tomorrow",
+        (tester) async {
+      final tomorrow = carrierTrip('trip-tomorrow',
+          from: 'Hoskote', to: 'Kolar', startsInDays: 1);
+      signInToCarrierApp(CarrierServer(
+        allowed: driverAllowed,
+        subrole: 'DRIVER',
+        trips: [tomorrow],
+      ));
+      await mountCarrierApp(tester, '/driver');
+      expect(find.text('No trip today.'), findsOneWidget);
+      expect(find.text('Your other trips are below.'), findsOneWidget);
+      expect(find.text('Your office gives you trips. They show here.'),
+          findsNothing);
+      expect(find.text('Your other trips'), findsOneWidget);
+      expect(
+          find.text(
+              'Tomorrow · Leaves ${formatDateRange(DateTime.parse(tomorrow['windowStart'] as String), DateTime.parse(tomorrow['windowEnd'] as String))} · KA01AB1234'),
           findsOneWidget);
     });
 
@@ -179,7 +204,7 @@ void main() {
     });
 
     testWidgets(
-        "today's card takes the trip due today; one whose day passed is under Other trips as Was due",
+        "today's card takes the trip due today; one whose day passed is under Your other trips as Was due",
         (tester) async {
       final overdue = carrierTrip('trip-overdue', from: 'Salem', to: 'Erode', startsInDays: -2);
       signInToCarrierApp(CarrierServer(
@@ -199,7 +224,7 @@ void main() {
           reason: 'its day has passed, so it does not "leave"');
     });
 
-    testWidgets('a second trip due today is listed under Other trips, earliest first',
+    testWidgets('a second trip due today is listed under Your other trips, earliest first',
         (tester) async {
       signInToCarrierApp(CarrierServer(
         allowed: driverAllowed,
@@ -211,7 +236,7 @@ void main() {
         ],
       ));
       await mountCarrierApp(tester, '/driver');
-      final otherTrips = find.text('Other trips');
+      final otherTrips = find.text('Your other trips');
       expect(otherTrips, findsOneWidget);
       final onCard = find.text('Hoskote to Kolar').evaluate().isNotEmpty;
       final [card, second] = onCard
@@ -220,6 +245,8 @@ void main() {
       expect(find.text(card), findsOneWidget, reason: "one trip due today is on today's card");
       expect(find.text(second), findsOneWidget,
           reason: 'owner run: the other trip due today showed nowhere');
+      expect(find.textContaining('Today · Leaves'), findsOneWidget,
+          reason: 'the other trip due today says so');
       final secondTop = tester.getTopLeft(find.text(second)).dy;
       expect(secondTop, greaterThan(tester.getTopLeft(otherTrips).dy));
       expect(secondTop, lessThan(tester.getTopLeft(find.text('Salem to Madurai')).dy),
@@ -363,7 +390,7 @@ void main() {
       expect(find.text('Call your office.'), findsOneWidget);
       expect(find.text('Waiting for your office to accept a booking.'),
           findsOneWidget);
-      expect(find.text('Booking waiting'), findsOneWidget,
+      expect(find.text('Waiting for your office'), findsOneWidget,
           reason: 'the status label agrees with the held Start');
       expect(find.text('Ready to start'), findsNothing);
       expect(find.textContaining('Remind'), findsNothing);

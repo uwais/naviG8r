@@ -4,6 +4,7 @@ import 'package:driver_pilot/driver_flow.dart';
 import 'package:driver_pilot/driver_session.dart';
 import 'package:driver_pilot/transporter_id_section.dart';
 import 'package:driver_pilot/ui/nv_button.dart';
+import 'package:driver_pilot/ui/nv_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -59,12 +60,18 @@ void main() {
     testWidgets(
         'a truck row shows its capacity when known and leaves it off when not',
         (tester) async {
-      signInWith(Server(allowed: ownerAllowed));
+      signInWith(Server(allowed: ownerAllowed, fleetAnswer: {
+        'vehicles': [
+          {'id': 'vehicle-1', 'registrationNumber': 'KA01AB1234', 'vehicleClass': 'MEDIUM'},
+          (fleet['vehicles'] as List)[1],
+        ],
+        'drivers': fleet['drivers'],
+      }));
       await mount(tester, const DriverProfileScreen(),
           size: const Size(800, 3000));
       expect(find.text('Large truck · 10,000 kg'), findsOneWidget);
       expect(find.text('Medium truck'), findsOneWidget,
-          reason: 'the fleet sends no capacity for this truck');
+          reason: 'this fleet sends no capacity for this truck');
       expect(find.textContaining(' kg'), findsOneWidget,
           reason: 'only the truck with a capacity shows one');
     });
@@ -173,6 +180,31 @@ void main() {
       });
       expect(find.byType(BottomSheet), findsNothing,
           reason: 'closes after saving');
+    });
+
+    testWidgets(
+        'the truck Capacity opens grouped, groups what is typed, and is saved without commas',
+        (tester) async {
+      final server = signInWith(Server(allowed: ownerAllowed));
+      await mount(tester, const DriverProfileScreen(),
+          size: const Size(800, 3000));
+      await tester.tap(find.text('KA01AB1234'));
+      await tester.pumpAndSettle();
+      final capacity = inSheet(find.descendant(
+          of: find.widgetWithText(NvField, 'Capacity'),
+          matching: find.byType(TextField)));
+      String capacityBox() =>
+          tester.widget<TextField>(capacity).controller!.text;
+      expect(capacityBox(), '1,000', reason: 'the saved 1000 kg, grouped');
+      await tester.enterText(capacity, '90000');
+      await tester.pump();
+      expect(capacityBox(), '90,000');
+      await tester.enterText(capacity, '90,000.');
+      await tester.pump();
+      expect(capacityBox(), '90,000', reason: 'a full stop is refused');
+      await tester.tap(inSheet(find.text('Save truck')));
+      await tester.pumpAndSettle();
+      expect((server.sent.single.data as Map)['vehicleCapacityKg'], 90000);
     });
 
     testWidgets(

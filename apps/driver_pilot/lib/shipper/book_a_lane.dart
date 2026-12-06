@@ -36,6 +36,7 @@ import "book_pins_check.dart";
 import "book_price_card.dart";
 import "shipment_screen.dart";
 import "trip_route.dart";
+import "weight_box.dart";
 
 Object? _apiErrorBody(Object error) =>
     error is DioException ? error.response?.data : null;
@@ -119,7 +120,10 @@ class CustomerBookShipmentScreen extends StatefulWidget {
 class _CustomerBookShipmentScreenState
     extends State<CustomerBookShipmentScreen> {
   late final _weightKg =
-      TextEditingController(text: widget.searchedWeightKg?.toString() ?? "");
+      TextEditingController(text: switch (widget.searchedWeightKg) {
+        null => "",
+        final kilograms => weightBoxText(kilograms),
+      });
   late final _pickupName =
       TextEditingController(text: widget.searchedPickup?.words ?? "");
   late final _dropName =
@@ -170,7 +174,7 @@ class _CustomerBookShipmentScreenState
           near: _tripEnds == null ? null : areaAround(_tripEnds!)));
 
   _PriceInputs get _priceInputs => (
-        weightKg: int.tryParse(_weightKg.text.trim()),
+        weightKg: typedWeightKg(_weightKg.text),
         pickup: _pickupName.text.trim().isEmpty ? null : _pickupPin,
         drop: _dropName.text.trim().isEmpty ? null : _dropPin,
       );
@@ -564,7 +568,7 @@ class _CustomerBookShipmentScreenState
             // One Column, so the rule line coming or going never moves the place boxes in the list.
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               BookLaneSummary(
-                  lane: lane, typedWeightKg: int.tryParse(_weightKg.text.trim())),
+                  lane: lane, typedWeightKg: typedWeightKg(_weightKg.text)),
               if (_tripEnds != null) ...[
                 const SizedBox(height: NvSpace.s2),
                 Text(farPinRule(startTown: _startTown, endTown: _endTown),
@@ -612,6 +616,7 @@ class _CustomerBookShipmentScreenState
         controller: _weightKg,
         unit: "kg",
         keyboardType: TextInputType.number,
+        inputFormatters: const [WeightDigitGrouping()],
         help: room == null ? null : "Up to ${formatKg(room)} on this trip.",
         errorText: _weightError,
         readOnly: _booking,

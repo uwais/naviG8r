@@ -53,6 +53,7 @@ Map<String, dynamic> bookingOn(String tripId, String id,
         {required String shipper,
         required int weightKg,
         String status = 'BOOKED',
+        bool? readyToAccept,
         Map<String, dynamic>? bill}) =>
     {
       'id': id,
@@ -62,6 +63,7 @@ Map<String, dynamic> bookingOn(String tripId, String id,
       'weightKg': weightKg,
       'pickupAddress': 'Peenya',
       'dropAddress': 'Guindy',
+      if (readyToAccept != null) 'readyToAccept': readyToAccept,
       if (bill != null) 'ewayBill': bill,
     };
 
@@ -70,7 +72,8 @@ const fleet = {
     {
       'id': 'vehicle-1',
       'registrationNumber': 'KA01AB1234',
-      'vehicleClass': 'MEDIUM'
+      'vehicleClass': 'MEDIUM',
+      'capacityKg': 1000
     },
     {
       'id': 'vehicle-3',
@@ -97,6 +100,7 @@ class Server {
       this.refusal = const {'error': 'trip_not_startable'},
       this.fleetFails = false,
       this.emptyFleet = false,
+      this.fleetAnswer = fleet,
       this.reminderAnswer = const {'sent': true}});
   final List<String> allowed;
   final bool office;
@@ -113,6 +117,10 @@ class Server {
 
   /// The fleet loads with no trucks and no drivers.
   final bool emptyFleet;
+
+  /// The fleet's trucks and drivers when it loads and is not empty.
+  final Map<String, dynamic> fleetAnswer;
+  var fleetLoads = 0;
 
   /// The answer to Remind [Shipper] when writes are not refused: {sent: false} when a reminder is already unread.
   final Map<String, dynamic> reminderAnswer;
@@ -157,9 +165,10 @@ class Server {
             ],
           });
         case '/v1/pilot/carrier/fleet':
+          fleetLoads++;
           if (fleetFails) return jsonResponse({'error': 'internal_error'}, 500);
           return jsonResponse(
-              emptyFleet ? {'vehicles': [], 'drivers': []} : fleet);
+              emptyFleet ? {'vehicles': [], 'drivers': []} : fleetAnswer);
         case '/v1/pilot/anchor-trips':
           return jsonResponse({'trips': trips});
         case '/v1/pilot/carrier/shipments':

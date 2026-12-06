@@ -3,6 +3,7 @@
 import 'package:driver_pilot/driver_flow.dart';
 import 'package:driver_pilot/driver_session.dart';
 import 'package:driver_pilot/ui/nv_field.dart';
+import 'package:driver_pilot/ui/nv_status_label.dart';
 import 'package:driver_pilot/ui/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,6 +92,106 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Opened /driver/trip/trip-open/active'), findsOneWidget,
           reason: 'the card is its only tap target, and it opens the trip');
+    });
+  });
+
+  // Hand test, 3 Dec 2026: the card said Open and counted an unpaid booking, and only the trip screen said it
+  // was waiting on the office.
+  group('Bookings waiting to be accepted, on the Trips list', () {
+    final trips = [
+      tripAt('trip-waiting', startDay: 18),
+      tripAt('trip-accepted', status: 'FULL', reservedKg: 1000, startDay: 20),
+      tripAt('trip-unpaid', startDay: 22),
+    ];
+    final bookings = [
+      bookingOn('trip-waiting', 'paid',
+          shipper: 'Sharma Textiles',
+          weightKg: 100,
+          status: 'PENDING_CARRIER_ACCEPT',
+          readyToAccept: true),
+      bookingOn('trip-waiting', 'unpaid',
+          shipper: 'Lakshmi Foods',
+          weightKg: 100,
+          status: 'PENDING_CARRIER_ACCEPT',
+          readyToAccept: false),
+      bookingOn('trip-waiting', 'booked',
+          shipper: 'Mehta Hardware', weightKg: 100),
+      bookingOn('trip-accepted', 'full',
+          shipper: 'Ravi Stores', weightKg: 1000),
+      bookingOn('trip-unpaid', 'only-unpaid',
+          shipper: 'Kumar Traders',
+          weightKg: 100,
+          status: 'PENDING_CARRIER_ACCEPT',
+          readyToAccept: false),
+    ];
+
+    List<(String, NvStatusTone)> statusWords(WidgetTester tester) => [
+          for (final label
+              in tester.widgetList<NvStatusLabel>(find.byType(NvStatusLabel)))
+            (label.word, label.tone)
+        ];
+
+    testWidgets('the Bookings count leaves out bookings the shipper has not paid',
+        (tester) async {
+      signInWith(Server(
+          allowed: [...ownerAllowed, 'carrier.offer_accept'],
+          trips: trips,
+          bookings: bookings));
+      await mount(tester, const DriverLoadsScreen(),
+          size: const Size(360, 1400));
+      expect(find.text('2'), findsOneWidget,
+          reason: 'the paid waiting booking and the accepted one, not the unpaid one');
+      expect(find.text('3'), findsNothing);
+      expect(find.text('1'), findsOneWidget, reason: 'the full trip');
+      expect(find.text('0'), findsOneWidget,
+          reason: 'a trip whose only booking is unpaid');
+    });
+
+    testWidgets(
+        'an office login that may accept reads Waiting for you; other trips keep their word',
+        (tester) async {
+      signInWith(Server(
+          allowed: [...ownerAllowed, 'carrier.offer_accept'],
+          trips: trips,
+          bookings: bookings));
+      await mount(tester, const DriverLoadsScreen(),
+          size: const Size(360, 1400));
+      expect(statusWords(tester), [
+        ('Waiting for you', NvStatusTone.attention),
+        ('Full', NvStatusTone.ended),
+        ('Open', NvStatusTone.good),
+      ], reason: 'an unpaid booking is not the office\'s to accept, so that trip stays Open');
+    });
+
+    testWidgets('a driver reads Waiting for your office, as information',
+        (tester) async {
+      // A session still holding the old accept permission: the driver's word wins.
+      signInWith(Server(
+          allowed: const ['carrier.offer_accept'],
+          office: false,
+          trips: trips,
+          bookings: bookings));
+      await mount(tester, const DriverLoadsScreen(),
+          size: const Size(360, 1400));
+      expect(statusWords(tester), [
+        ('Waiting for your office', NvStatusTone.info),
+        ('Full', NvStatusTone.ended),
+        ('Open', NvStatusTone.good),
+      ]);
+      expect(find.text('Waiting for you'), findsNothing);
+    });
+
+    testWidgets('an office login that may not accept keeps the normal word',
+        (tester) async {
+      signInWith(
+          Server(allowed: ownerAllowed, trips: trips, bookings: bookings));
+      await mount(tester, const DriverLoadsScreen(),
+          size: const Size(360, 1400));
+      expect(statusWords(tester), [
+        ('Open', NvStatusTone.good),
+        ('Full', NvStatusTone.ended),
+        ('Open', NvStatusTone.good),
+      ]);
     });
   });
 

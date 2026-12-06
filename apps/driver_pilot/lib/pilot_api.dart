@@ -208,9 +208,10 @@ String formatApiError(Object e) {
       return "Too many code requests. Please wait $wait and try again.";
     }
     // The server writes these errors' detail for the carrier: which bank field is wrong and how, why
-    // the truck cannot change, what a transporter ID looks like, that a chosen truck or driver is not theirs, or
-    // that a trip its carrier asked NaviG8r to cancel takes no acceptance or delivery, that a started trip takes
-    // no acceptance, or that delivery needs a photo; and for the shipper, that a booking expired unpaid.
+    // the truck cannot change, what a transporter ID looks like, that a chosen truck or driver is not theirs or a
+    // truck carries less than the trip, or that a trip its carrier asked NaviG8r to cancel takes no acceptance or
+    // delivery, that a started trip takes no acceptance, or that delivery needs a photo; and for the shipper, that a
+    // booking expired unpaid.
     // At sign-up, it says how long a name, company name or phone can be.
     final detail = body is Map ? body["detail"] : null;
     if (const [
@@ -222,6 +223,7 @@ String formatApiError(Object e) {
           "invalid_vehicleRegistrationNumber",
           "invalid_transporter_id",
           "invalid_trip_assignment",
+          "truck_too_small_for_trip",
           "trip_cancel_requested",
           "trip_already_started",
           "booking_expired_unpaid",
@@ -271,9 +273,9 @@ String formatApiError(Object e) {
       "anchor_trip_leave_window_ended":
           "The last day this trip can leave has passed. Choose another trip.",
       "address_too_long": "That address is too long. Shorten it.",
+      // A driver can meet these two, so they say nothing about payment.
       "checkout_not_completed_for_accept":
-          "The shipper has not finished paying for this booking yet. You can accept it once they do.",
-      // A driver can meet this one, so it says nothing about payment.
+          "The shipper has not finished this booking yet. You can accept it once they do.",
       "checkout_not_completed_for_pod":
           "This booking is not ready for delivery yet. Ask your office.",
       // Confirm delivery on a booking that is no longer BOOKED, as when it was confirmed from another phone.

@@ -11,6 +11,7 @@ import "package:google_maps_flutter/google_maps_flutter.dart";
 import "../authorization_session.dart";
 import "../google_geocoding.dart";
 import "../customer_layout.dart";
+import "../load_board/my_loads_row.dart";
 import "../load_board/post_a_load.dart";
 import "../location_editor.dart";
 import "../pilot_api.dart";
@@ -28,6 +29,7 @@ import "search_summary.dart";
 import "announce.dart";
 import "book_a_lane.dart";
 import "trip_filters.dart";
+import "weight_box.dart";
 
 NvStatusLabel _laneStatusLabel(String status) {
   final word = tripStatusLabel(status);
@@ -98,7 +100,8 @@ List<Widget> _filtered(BuildContext context, TripFilters filters,
           child: SizedBox(width: CustomerBreakpoints.sideColumn, child: bar))
     else
       bar,
-    if (count != null) ...[const SizedBox(height: NvSpace.s3), count],
+    const SizedBox(height: NvSpace.s3),
+    count,
     if (shown.isEmpty) ...[
       const SizedBox(height: NvSpace.s3),
       tripFiltersEmpty(filters),
@@ -107,6 +110,12 @@ List<Widget> _filtered(BuildContext context, TripFilters filters,
 }
 
 enum _LaneView { browse, match }
+
+/// The way into My loads, first in each view's list so it scrolls with it: fixed above the views, it pushed
+/// them off a 360 dp phone at 200% text.
+List<Widget> _myLoadsRow() => AuthorizationSession.can("load.create")
+    ? const [MyLoadsRow(), SizedBox(height: NvSpace.s3)]
+    : const [];
 
 class CustomerTripsScreen extends StatefulWidget {
   const CustomerTripsScreen(
@@ -258,6 +267,7 @@ class _CustomerBrowseTripsTabState extends State<_CustomerBrowseTripsTab> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(vertical: NvSpace.s3),
         children: [
+          ..._myLoadsRow(),
           const Text(
               "All trips, soonest to leave first, not by distance. For the closest, use Search by route.",
               style: NvText.caption),
@@ -363,7 +373,7 @@ class _CustomerMatchTripsTabState extends State<_CustomerMatchTripsTab> {
   Future<void> _search() async {
     // Try again stays tappable, so it checks too.
     if (_searchBlockedBy != null) return;
-    final weightKg = int.tryParse(_weightKg.text.trim()) ?? 0;
+    final weightKg = typedWeightKg(_weightKg.text) ?? 0;
     final pickupPoint = _pickupPin;
     final dropPoint = _dropPin;
     // A lane card carries the places as they were sent to Book.
@@ -450,15 +460,20 @@ class _CustomerMatchTripsTabState extends State<_CustomerMatchTripsTab> {
     if (!customerIsDesktop(context)) {
       return ListView(
         padding: padding,
-        children: _editing ? _form() : [..._searchSummary(), ..._laneResults()],
+        children: [
+          ..._myLoadsRow(),
+          ...(_editing ? _form() : [..._searchSummary(), ..._laneResults()]),
+        ],
       );
     }
     // On a desktop the search sits beside its results (wb-lanes).
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(
         width: CustomerBreakpoints.sideColumn,
-        child: ListView(
-            padding: padding, children: _editing ? _form() : _searchSummary()),
+        child: ListView(padding: padding, children: [
+          ..._myLoadsRow(),
+          ...(_editing ? _form() : _searchSummary()),
+        ]),
       ),
       const SizedBox(width: NvSpace.s6),
       Expanded(
@@ -562,6 +577,7 @@ class _CustomerMatchTripsTabState extends State<_CustomerMatchTripsTab> {
             controller: _weightKg,
             unit: "kg",
             keyboardType: TextInputType.number,
+            inputFormatters: const [WeightDigitGrouping()],
             errorText: _weightError),
         const SizedBox(height: NvSpace.s4),
         NvButton(

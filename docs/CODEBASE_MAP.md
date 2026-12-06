@@ -34,11 +34,12 @@ page's other cards. Read only; it reads `GET /ops/posted-loads`.
 | File | What it does |
 |---|---|
 | `posted_load_words.dart` | The plain words both sides use for a posted load: route, size, pickup days, state label, and India calendar days |
-| `post_a_load.dart` | Shipper: the Post a load form, opened from a route search that found nothing (`LoadToPost` carries the search in memory) |
+| `post_a_load.dart` | Shipper: the Post a load form, opened from a route search that found nothing (`LoadToPost` carries the search in memory). Size is optional; each problem shows at its field and Post load scrolls to the first |
 | `my_loads.dart` | Shipper: My loads, each load with the trips carriers added; Book opens today's `/customer/book` for that trip |
+| `my_loads_row.dart` | Shipper: the My loads row on Home (under Book a trip for new goods) and first in each Book a trip view, for logins with `load.create` |
 | `load_board_screen.dart` | Carrier office: the board, opened from the office's Load Board tab. `seesLoadBoard()` is the office check (`trip.assign`) |
 | `trip_for_load.dart` | Carrier office: what today's Add a trip form gets for a load (`LoadForTrip`), the line above the form, and the server's refusals in words |
-| `load_alerts_switch.dart` | Carrier office: the Load alerts on or off switch on the Company screen |
+| `load_alerts_switch.dart` | Carrier office: the Load alerts on or off switch, shown at the top of the Load Board and on Profile. Both read and save the one `/v1/me/settings` value |
 
 Wiring outside the folder: the Post a load button is in `_NoMatchBox` (`shipper/find_a_lane.dart`); the routes
 `/customer/post-load` and `/customer/loads` are in `shipper/shipper_routes.dart`, `/driver/load-board` and
@@ -62,6 +63,19 @@ the Trips tab. `test/office_tabs_test.dart` covers the tabs and both buttons.
 
 Used by Search by route (`shipper/find_a_lane.dart`), Book this trip (`shipper/book_a_lane.dart`), Add trip
 (`DriverPublishTripScreen` in `driver_flow.dart`) and the older publish screen in `main.dart`.
+
+### A trip fits the company's trucks (3 Dec 2026)
+
+| File | What it does |
+|---|---|
+| `apps/api/src/tripFitsCompanyTrucks.ts` | Refuses a new trip that no active truck of the company can carry (same size, enough kg), a truck newly named for a trip that carries less than the trip offers (keeping the trip's own truck is not checked, for trips from before the rule), and lowering a truck's kg below an unfinished trip it is on. Called from `publishAnchorTripAsPilotDriver`, `truckToNameWhileAccepting` and `updatePilotDriverVehicle` (`services.ts`) and `assignTrip` (`tripAssignment.ts`). Tests: `tripFitsCompanyTrucks.test.ts` |
+
+The app side is in `DriverPublishTripScreen` (`driver_flow.dart`): a login with `trip.assign` reads
+`GET /v1/pilot/carrier/fleet` once, offers only the sizes of its trucks, and names the biggest truck's kg
+for the chosen size under Capacity. Tests: `test/carrier_publish_fits_trucks_test.dart`. The Accept sheet
+(`accept_booking.dart`) and the Assign sheet (`trip_assignment_card.dart`) show each truck's kg and disable a truck
+that carries less than the trip (`NvChoice.enabled`); the Assign sheet keeps the trip's own truck choosable. Tests:
+`test/truck_at_acceptance_test.dart`, `test/trip_assignment_test.dart`.
 
 ## Entry points
 
@@ -109,6 +123,12 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 - **Under flutter test the shared pin drawing never finishes.** `placePinIcons()` starts once, inside one test's fake
   time, so maps in tests keep Google's fallback pins. Test the drawing with `tester.runAsync(drawPlacePinIcons)`; awaiting
   the shared one hangs the run and the per-test timeout does not stop it.
+- **Every box where someone types a weight or truck capacity in kg holds commas** ("1,00,000", `WeightDigitGrouping`
+  in `shipper/weight_box.dart`): Search by route, Post a load and Book a trip's Weight; Truck capacity at company
+  sign-up and on Invite driver; the truck sheet's Capacity; Add a trip's Capacity, for a load too. Read them with
+  `typedWeightKg`, and fill one with `weightBoxText`: `int.tryParse` on the box reads "90,000" as no weight, and the
+  person gets "Enter a weight greater than 0 kg." for a weight they typed. A new weight box needs both, or the same
+  bug comes back. The grouping box refuses any key but a digit or comma: dropping a "." turned 2.5 into 25.
 
 - **The data file is version 8.** `persistence.ts` reads versions 1 to 8 and always writes 8. A server built before the
   Load Board refuses a version 8 file (`unsupported_store_version`), so rolling back past this change needs the file
@@ -139,6 +159,8 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
   (`indiaToday`, as the shipper's alert words it) and refuses any other day with `trip_leaves_outside_pickup_days`,
   which carries the load's `earliestPickupDate` and `latestPickupDate` for the app's sentence. Only the leaving day is
   checked, not `windowEnd`; the app's two date pickers (`_chooseDay` in `driver_flow.dart`) offer only the pickup days.
+- **`tripFitsCompanyTrucks.ts` and `services.ts` import each other.** It works because `ApiError` is only used when a
+  function runs. Using anything from `services.ts` at the top level of that file would fail at start-up.
 - **A posted load's town is letters only** (`TOWN_NAME` in `postedLoadInput.ts`): any script, spaces, dots,
   apostrophes and hyphens. Carriers see it on the board and in alerts, so digits and commas are refused with
   `invalid_from` or `invalid_to`. The app fills the box from the pin's Google address (`townToPost` in

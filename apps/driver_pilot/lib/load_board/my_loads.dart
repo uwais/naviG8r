@@ -17,6 +17,7 @@ import "../ui/nv_button.dart";
 import "../ui/nv_list_card.dart";
 import "../ui/nv_refresh_button.dart";
 import "../ui/nv_section_card.dart";
+import "../ui/nv_status_label.dart";
 import "../ui/tokens.dart";
 import "posted_load_words.dart";
 
@@ -29,6 +30,13 @@ String _notBookableSentence(Object? reason) => switch (reason) {
       "NOT_ENOUGH_ROOM" => "Not enough room left on this trip for this load.",
       _ => "Not open for booking.",
     };
+
+/// "16:40" in the phone's own zone, as the shipment screen writes the same deadline.
+String _phoneClockTime(int utcMs) {
+  final local =
+      DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true).toLocal();
+  return "${local.hour.toString().padLeft(2, "0")}:${local.minute.toString().padLeft(2, "0")}";
+}
 
 class MyLoadsScreen extends StatefulWidget {
   const MyLoadsScreen({super.key});
@@ -166,6 +174,10 @@ class _MyLoadsScreenState extends State<MyLoadsScreen> {
     final booking = load["booking"];
     final shipmentId =
         booking is Map ? booking["shipmentId"]?.toString() ?? "" : "";
+    // Booked but not paid yet: the booking closes if the shipper does not pay in time (owner, 28 Nov 2026).
+    final notPaid =
+        state == "BOOKED" && booking is Map && booking["notPaid"] == true;
+    final payBy = booking is Map ? booking["payByUtcMs"] : null;
     final facts = [
       if (loadWeightWords(load) case final weight?) ("Weight", weight),
       if (packagesWords(load["packages"]) case final size?) ("Size", size),
@@ -176,7 +188,9 @@ class _MyLoadsScreenState extends State<MyLoadsScreen> {
       padding: const EdgeInsets.only(top: NvSpace.s3),
       child: NvSectionCard(
         title: postedLoadRoute(load),
-        action: postedLoadStateLabel(state),
+        action: notPaid
+            ? const NvStatusLabel("Not paid", tone: NvStatusTone.problem)
+            : postedLoadStateLabel(state),
         children: [
           const SizedBox(height: NvSpace.s2),
           for (final (label, value) in facts)
@@ -189,6 +203,12 @@ class _MyLoadsScreenState extends State<MyLoadsScreen> {
                 ])),
               ),
             ),
+          if (notPaid && payBy is num) ...[
+            const SizedBox(height: NvSpace.s2),
+            Text(
+                "Not paid. Pay by ${_phoneClockTime(payBy.toInt())} or this booking closes.",
+                style: NvText.body),
+          ],
           if (state == "BOOKED" && shipmentId.isNotEmpty) ...[
             const SizedBox(height: NvSpace.s2),
             NvButton(

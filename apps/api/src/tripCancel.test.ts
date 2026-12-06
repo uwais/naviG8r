@@ -424,8 +424,7 @@ test("a booking on a trip its carrier asked to cancel cannot be accepted or deli
   assert.deepEqual([accept.status, accept.body.error, accept.body.detail],
     [409, "trip_cancel_requested", "This trip's carrier asked NaviG8r to cancel it, so it cannot take this booking now."]);
   const byDriver = await f.request(`/v1/pilot/carrier/shipments/${waiting}/accept`, "POST", {}, driver.token);
-  assert.deepEqual([byDriver.status, byDriver.body.detail], [409, "This trip's carrier asked NaviG8r to cancel it, so it cannot take this booking now."],
-    "the driver did not ask and cannot withdraw, so the sentence tells nobody to");
+  assert.deepEqual([byDriver.status, byDriver.body.error], [403, "forbidden"], "only the office accepts (owner decision, 3 Dec 2026)");
   assert.equal(f.store.shipments.get(waiting)?.status, "PENDING_CARRIER_ACCEPT");
   const pod = await f.request(`/shipments/${accepted}/driver-pod`, "POST", {}, driver.token);
   assert.deepEqual([pod.status, pod.body.error, pod.body.detail],

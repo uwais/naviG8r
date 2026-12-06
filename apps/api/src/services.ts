@@ -54,6 +54,7 @@ import { isActiveEntity, markInactive } from "./softDelete.ts";
 import { assignedDriverMaySee, assignedTruckNumber, soloOwnerOperatorAssignment, tripAssignmentDisplay, truckOnUnfinishedTrip } from "./tripAssignmentRules.ts";
 import { shipmentsBlockingStart } from "./ewayBillStartGate.ts";
 import { leaveWindowEnded } from "./tripLeaveWindow.ts";
+import { requireLoweredCapacityStillCarriesTrips, requireTruckCarriesTrip, requireTruckForNewTrip } from "./tripFitsCompanyTrucks.ts";
 
 function nowUtcMs(): number {
   return Date.now();
@@ -1072,6 +1073,7 @@ export function updatePilotDriverVehicle(
   if (hasCap) {
     const cap = Number(params.vehicleCapacityKg);
     if (!weightKgInRange(cap)) throw new Error("invalid_vehicleCapacityKg");
+    requireLoweredCapacityStillCarriesTrips(store, vehicle, cap);
     capacityKg = cap;
   }
 
@@ -1377,6 +1379,9 @@ export function publishAnchorTripAsPilotDriver(store: Store, params: {
   if (org.kind !== "CARRIER_SOLO" && org.kind !== "CARRIER_FLEET" && org.kind !== "CARRIER_LEGACY") {
     throw new Error("org_not_carrier");
   }
+  // Checked here too, so a capacity that is not a weight is answered as one rather than as a truck too small.
+  if (!weightKgInRange(params.capacityKg)) throw new Error("invalid_capacityKg");
+  requireTruckForNewTrip(store, params.orgId, params.vehicleClass, params.capacityKg);
   const published = publishAnchorTrip(store, {
     carrierId: params.orgId,
     originCity: params.originCity,
@@ -1932,7 +1937,8 @@ export function bookingReadyToAccept(store: Store, shipment: Shipment): boolean 
  * Accepting can also name the trip's truck, in the same request (owner decision, 16 Oct 2026): only when the trip
  * names none yet and the caller may assign trucks. Otherwise a vehicleId is ignored; the office changes a named
  * truck on the trip screen. The server answers a refusal without undoing earlier writes, so this runs after every
- * other acceptance check and before any write: a truck outside the fleet leaves nothing accepted and no truck named.
+ * other acceptance check and before any write: a truck outside the fleet, or one carrying less than the trip offers,
+ * leaves nothing accepted and no truck named.
  */
 function truckToNameWhileAccepting(store: Store, principal: Principal, trip: AnchorTrip | undefined, vehicleId: unknown): Vehicle | undefined {
   if (vehicleId == null || !trip || trip.assignedVehicleId || !principal.permissions.includes("trip.assign")) return undefined;
@@ -1940,6 +1946,7 @@ function truckToNameWhileAccepting(store: Store, principal: Principal, trip: Anc
   if (!vehicle || !isActiveEntity(vehicle) || vehicle.orgId !== trip.carrierId) {
     throw new ApiError("invalid_trip_assignment", { detail: "Choose a truck from your own fleet.", field: "vehicleId" });
   }
+  requireTruckCarriesTrip(vehicle, trip);
   return vehicle;
 }
 
@@ -1960,7 +1967,7 @@ export function acceptCarrierShipment(
   if (tripStatus === "IN_PROGRESS" || tripStatus === "COMPLETED") {
     throw new ApiError("trip_already_started", { detail: "This trip is already on the way, so it cannot take this booking." }, 409);
   }
-  // The same words for the office and its drivers: a driver did not ask and cannot withdraw.
+  // Words that name no one, kept from when a driver could accept too (until 3 Dec 2026).
   if (tripStatus === "CANCEL_REQUESTED") {
     throw new ApiError("trip_cancel_requested", { detail: "This trip's carrier asked NaviG8r to cancel it, so it cannot take this booking now." }, 409);
   }

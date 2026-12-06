@@ -107,11 +107,11 @@ test("the fleet list gives owners trucks, driver names and only the last 4 phone
   const fleet = await f.request("/v1/pilot/carrier/fleet", "GET", undefined, f.tokens.carrierA);
   assert.equal(fleet.status, 200);
   assert.deepEqual(ids((fleet.body.vehicles as Array<{ id: string }>)), [f.carrierA.vehicle.id, first.vehicleId, second.vehicleId].sort());
-  const vehicles = fleet.body.vehicles as Array<{ id: string; capacityKg?: number }>;
+  const vehicles = fleet.body.vehicles as Array<{ id: string; capacityKg: number }>;
   assert.deepEqual(
     Object.fromEntries(vehicles.map((vehicle) => [vehicle.id, vehicle.capacityKg])),
     { [f.carrierA.vehicle.id]: 1000, [first.vehicleId]: 1000, [second.vehicleId]: 1000 },
-    "each truck carries its capacity for the Company page",
+    "each truck carries its capacity, for Add a trip and the Company page",
   );
   const drivers = fleet.body.drivers as Array<{ userId: string; phoneLastFour?: string }>;
   assert.deepEqual(
@@ -134,12 +134,12 @@ test("a driver with no phone on record is listed by name only", async t => {
   assert.deepEqual(row, { userId: first.userId, displayName: "Synthetic Driver One" });
 });
 
-test("a truck with no capacity on record is listed without one", async t => {
+test("a truck with no capacity on record is listed with 0 kg, so Add a trip treats it as too small", async t => {
   const { f, first } = await fleetWithTwoDrivers(t);
   f.store.vehicles.set(first.vehicleId, { ...f.store.vehicles.get(first.vehicleId)!, capacityKg: 0 });
   const fleet = await f.request("/v1/pilot/carrier/fleet", "GET", undefined, f.tokens.carrierA);
-  const truck = (fleet.body.vehicles as Array<Record<string, unknown>>).find((vehicle) => vehicle.id === first.vehicleId);
-  assert.equal(truck && "capacityKg" in truck, false);
+  const truck = (fleet.body.vehicles as Array<{ id: string; capacityKg: number }>).find((vehicle) => vehicle.id === first.vehicleId);
+  assert.equal(truck?.capacityKg, 0);
 });
 
 test("a trip the solo owner-operator publishes names them and their truck; a dispatcher's and older trips stay unassigned", async t => {

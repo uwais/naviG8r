@@ -401,6 +401,50 @@ void main() {
       expect((published['origin'] as Map)['label'], 'Hoskote');
     });
 
+    testWidgets(
+        'Capacity is grouped as it is typed, sent without commas, and a full stop does nothing',
+        (tester) async {
+      final server = signInWith(Server(allowed: ownerAllowed));
+      await mount(
+          tester,
+          DriverPublishTripScreen(
+              findPlace: (place) async => GeocodeOutcome.ok(
+                  const LatLng(13.07, 77.79), '$place, Karnataka, India')),
+          size: const Size(800, 3000));
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Hoskote');
+      await tester.tap(find.byTooltip('Search for From'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fields.at(1), 'Kolar');
+      await tester.tap(find.byTooltip('Search for To'));
+      await tester.pumpAndSettle();
+      for (var day = 0; day < 2; day++) {
+        await tester.tap(find.text('Choose a date').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Medium'));
+      final capacity = find
+          .descendant(
+              of: find.widgetWithText(Column, 'Capacity'),
+              matching: find.byType(TextField))
+          .first;
+      String capacityBox() =>
+          tester.widget<TextField>(capacity).controller!.text;
+      await tester.enterText(capacity, '90000');
+      await tester.pump();
+      expect(capacityBox(), '90,000',
+          reason: 'Rishabh, 2 Dec: the new trip capacity groups like every weight box');
+      await tester.enterText(capacity, '90,000.');
+      await tester.pump();
+      expect(capacityBox(), '90,000', reason: 'a full stop is refused, so 2.5 never becomes 25');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add trip'));
+      await tester.pumpAndSettle();
+
+      expect((server.sent.single.data as Map)['capacityKg'], 90000);
+    });
+
     testWidgets('a found place whose address starts empty keeps what was typed',
         (tester) async {
       signInWith(Server(allowed: ownerAllowed));
