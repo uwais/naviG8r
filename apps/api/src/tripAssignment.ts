@@ -82,7 +82,7 @@ function phoneLastFour(phone: string | undefined): string | undefined {
 /** The pickers' choices for the caller's own carrier: trucks with their capacity, names, and the last 4 phone digits when on record. */
 export function carrierFleet(store: Store): {
   vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string; capacityKg: number }>;
-  drivers: Array<{ userId: string; displayName: string }>;
+  drivers: Array<{ userId: string; displayName: string; phoneLastFour?: string }>;
 } {
   const carrierId = requirePermission(store, "trip.assign").organizationId;
   const vehicles = [...store.vehicles.values()]

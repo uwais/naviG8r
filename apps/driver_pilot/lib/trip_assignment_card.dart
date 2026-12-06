@@ -281,13 +281,13 @@ class _AssignSheetState extends State<_AssignSheet> {
   String _driverName(Map<String, dynamic> driver) =>
       _text(driver['displayName']) ?? 'Driver';
 
-  /// "Synthetic Driver A (ends 0009)": the last 4 phone digits tell two people with one name apart. The server
+  /// "Synthetic Driver A (phone ends 0009)": the last 4 phone digits tell two people with one name apart. The server
   /// sends only those 4; a person with no phone on record shows the name alone.
   String _driverRowLabel(Map<String, dynamic> driver) {
     final lastFour = _text(driver['phoneLastFour']);
     return lastFour == null
         ? _driverName(driver)
-        : '${_driverName(driver)} (ends $lastFour)';
+        : '${_driverName(driver)} (phone ends $lastFour)';
   }
 
   /// Only a driver newly chosen, other than yourself, is sent a notice (the server's rule), so the words follow

@@ -213,12 +213,12 @@ void main() {
       await mountCard(tester, TripAssignmentCard(trip: trip()));
       await tester.pumpAndSettle();
       await openSheet(tester);
-      expect(inSheet(find.text('Synthetic Driver One (ends 0013)')),
+      expect(inSheet(find.text('Synthetic Driver One (phone ends 0013)')),
           findsOneWidget);
       expect(inSheet(find.text('Synthetic Driver Two')), findsOneWidget,
           reason: 'no phone on record: the name alone, no empty brackets');
 
-      await choose(tester, 'Synthetic Driver One (ends 0013)');
+      await choose(tester, 'Synthetic Driver One (phone ends 0013)');
       await choose(tester, 'KA01AB1234');
       expect(inSheet(find.text('Choose Synthetic Driver One')), findsOneWidget,
           reason: 'the button keeps the name only');
