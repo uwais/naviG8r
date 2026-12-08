@@ -93,6 +93,15 @@ test("/v1/ops/dashboard-access refuses a shipper's or carrier's user, like Add s
   }
 });
 
+test("/v1/ops/dashboard-access makes a registered person with no company staff", async t => {
+  const f = await httpFixture(t);
+  const { user } = registerCustomerUser(f.store, { fullName: "Synthetic New Staff", phone: "8000000038" });
+  const out = await f.request("/v1/ops/dashboard-access", "POST", { userId: user.id, roles: ["OPS"] }, f.tokens.admin, roleChange);
+  assert.equal(out.status, 200);
+  assert.ok(f.store.memberships.has(`${user.id}:${f.ops.orgId}`));
+  assert.deepEqual(f.store.membershipRoles.get(`${user.id}:${f.ops.orgId}`), ["OPS"]);
+});
+
 test("platform role changes refused for a missing reason do not use up the staff write limit", async t => {
   const f = await httpFixture(t);
   const { user } = registerCustomerUser(f.store, { fullName: "Synthetic No Reason", phone: "8000000035" });
