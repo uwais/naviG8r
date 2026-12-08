@@ -5,6 +5,7 @@
  */
 import { isActiveEntity } from "../../softDelete.ts";
 import { tripForPublicListing } from "../../services.ts";
+import { UNPAID_BOOKING_WINDOW_MS } from "../../unpaidBookingExpiry.ts";
 import type { Store } from "../../store.ts";
 import type { AnchorTrip } from "../../types.ts";
 import type { PostedLoad } from "./postedLoad.ts";
@@ -22,13 +23,30 @@ export function loadForShipper(store: Store, load: PostedLoad) {
     state: load.state,
     postedAtUtcMs: load.postedAtUtcMs,
     ...(load.closedAtUtcMs != null ? { closedAtUtcMs: load.closedAtUtcMs } : {}),
-    ...(load.booking ? { booking: load.booking } : {}),
+    ...(load.booking ? { booking: bookingForShipper(store, load.booking) } : {}),
     routes: load.routes.flatMap((route) => {
       const trip = store.anchorTrips.get(route.tripId);
       if (!trip || !isActiveEntity(trip)) return [];
       const whyNot = whyNotBookable(store, load, trip);
       return [{ tripId: route.tripId, madeAtUtcMs: route.madeAtUtcMs, canBook: whyNot == null, ...(whyNot ? { whyNotBookable: whyNot } : {}), trip: tripForPublicListing(store, trip) }];
     }),
+  };
+}
+
+/**
+ * The load's booking, and whether it is still not paid. payByUtcMs is the time the shipper is told to pay by: only
+ * for a booking the unpaid-booking expiry will close (unpaidBookingExpiry.ts), never one the shipper's ERP sent.
+ */
+function bookingForShipper(store: Store, booking: NonNullable<PostedLoad["booking"]>) {
+  const shipment = store.shipments.get(booking.shipmentId);
+  const payment = shipment ? store.payments.get(shipment.paymentId) : undefined;
+  const notPaid = shipment?.status === "PENDING_CARRIER_ACCEPT" && (payment?.status === "CREATED" || payment?.status === "FAILED");
+  const closesUnpaid = shipment != null && notPaid && !shipment.integrationConnectionId && payment?.provider === "RAZORPAY";
+  return {
+    shipmentId: booking.shipmentId,
+    bookedAtUtcMs: booking.bookedAtUtcMs,
+    notPaid,
+    ...(shipment != null && closesUnpaid ? { payByUtcMs: shipment.createdAtUtcMs + UNPAID_BOOKING_WINDOW_MS } : {}),
   };
 }
 

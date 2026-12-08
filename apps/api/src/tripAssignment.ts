@@ -7,6 +7,7 @@ import { ApiError, tripWithCarrierDisplay } from "./services.ts";
 import { EWAY_BILL_TRUCK_CHANGED_EVENT, markShipmentNoticesRead, notifyShipperTruckChanged } from "./notifications.ts";
 import { isActiveEntity } from "./softDelete.ts";
 import { assignedTruckNumber, portalTruckNumber } from "./tripAssignmentRules.ts";
+import { requireTruckCarriesTrip } from "./tripFitsCompanyTrucks.ts";
 import type { Store } from "./store.ts";
 import type { AnchorTrip } from "./types.ts";
 
@@ -36,6 +37,8 @@ export function assignTrip(store: Store, tripId: string, input: Record<string, u
   if (!vehicle || !isActiveEntity(vehicle) || vehicle.orgId !== trip.carrierId) {
     throw new ApiError("invalid_trip_assignment", { detail: "Choose a truck from your own fleet.", field: "vehicleId" });
   }
+  // Keeping the trip's own truck is not checked, so a trip named before this rule can still change its driver.
+  if (vehicle.id !== trip.assignedVehicleId) requireTruckCarriesTrip(vehicle, trip);
   const chosenDriver = input.driverUserId;
   const driverUserId = typeof chosenDriver === "string" ? chosenDriver : "";
   if (!drivesForCarrier(store, driverUserId, trip.carrierId)) {
@@ -70,19 +73,29 @@ function tellShippersTheTruckChanged(store: Store, trip: AnchorTrip): void {
   }
 }
 
-/** The pickers' choices for the caller's own carrier. Names only: no phone numbers leave the server here. */
+/** The last 4 digits tell two people with the same name apart; the full number never leaves the server here. */
+function phoneLastFour(phone: string | undefined): string | undefined {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  return digits.length >= 4 ? digits.slice(-4) : undefined;
+}
+
+/** The pickers' choices for the caller's own carrier: trucks with their capacity, names, and the last 4 phone digits when on record. */
 export function carrierFleet(store: Store): {
-  vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string }>;
-  drivers: Array<{ userId: string; displayName: string }>;
+  vehicles: Array<{ id: string; registrationNumber: string; vehicleClass: string; capacityKg: number }>;
+  drivers: Array<{ userId: string; displayName: string; phoneLastFour?: string }>;
 } {
   const carrierId = requirePermission(store, "trip.assign").organizationId;
   const vehicles = [...store.vehicles.values()]
     .filter((vehicle) => vehicle.orgId === carrierId && isActiveEntity(vehicle))
-    .map((vehicle) => ({ id: vehicle.id, registrationNumber: vehicle.registrationNumber, vehicleClass: vehicle.vehicleClass }))
+    .map((vehicle) => ({ id: vehicle.id, registrationNumber: vehicle.registrationNumber, vehicleClass: vehicle.vehicleClass, capacityKg: vehicle.capacityKg }))
     .sort((a, b) => a.registrationNumber.localeCompare(b.registrationNumber));
   const drivers = [...store.memberships.values()]
     .filter((membership) => membership.orgId === carrierId && drivesForCarrier(store, membership.userId, carrierId))
-    .map((membership) => ({ userId: membership.userId, displayName: store.users.get(membership.userId)?.fullName ?? "" }))
+    .map((membership) => {
+      const user = store.users.get(membership.userId);
+      const lastFour = phoneLastFour(user?.phone);
+      return { userId: membership.userId, displayName: user?.fullName ?? "", ...(lastFour ? { phoneLastFour: lastFour } : {}) };
+    })
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
   return { vehicles, drivers };
 }

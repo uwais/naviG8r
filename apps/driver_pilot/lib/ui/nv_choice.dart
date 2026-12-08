@@ -1,11 +1,12 @@
 import "package:flutter/material.dart";
 
+import "nv_field.dart" show NvErrorLine;
 import "tokens.dart";
 
 /// One option in NvChoiceChips or NvChoiceRows.
 class NvChoice<T> {
   const NvChoice(this.value, this.label,
-      {this.caption, this.labelIsIdentifier = false});
+      {this.caption, this.labelIsIdentifier = false, this.enabled = true});
 
   final T value;
   final String label;
@@ -15,6 +16,9 @@ class NvChoice<T> {
 
   /// Truck numbers and other IDs are set in the mono face.
   final bool labelIsIdentifier;
+
+  /// False shows this one row disabled (rows only); its [caption] then says why.
+  final bool enabled;
 }
 
 /// Short fixed options as chips, such as Small, Medium, Large. Nothing is chosen until the
@@ -28,6 +32,7 @@ class NvChoiceChips<T> extends StatelessWidget {
     required this.onChanged,
     this.disabledReason,
     this.trailing,
+    this.errorText,
   }) : assert(onChanged != null || disabledReason != null,
             "a disabled choice always says why");
 
@@ -43,12 +48,16 @@ class NvChoiceChips<T> extends StatelessWidget {
   /// its own only when the chips leave no room beside the last one.
   final Widget? trailing;
 
+  /// What is wrong and how to fix it, shown under the chips as NvField shows its error.
+  final String? errorText;
+
   @override
   Widget build(BuildContext context) {
     final disabled = onChanged == null;
     return _Labelled(
       label: label,
       reason: disabled ? disabledReason : null,
+      errorText: errorText,
       child: Wrap(
         spacing: NvSpace.s2,
         runSpacing: NvSpace.s2,
@@ -119,7 +128,7 @@ class NvChoiceRows<T> extends StatelessWidget {
         children: [
           for (final (index, option) in options.indexed) ...[
             if (index > 0) const SizedBox(height: NvSpace.s2),
-            _row(option, option.value == selected, disabled),
+            _row(option, option.value == selected, disabled || !option.enabled),
           ],
         ],
       ),
@@ -166,11 +175,15 @@ class NvChoiceRows<T> extends StatelessWidget {
 
 class _Labelled extends StatelessWidget {
   const _Labelled(
-      {required this.label, required this.reason, required this.child});
+      {required this.label,
+      required this.reason,
+      required this.child,
+      this.errorText});
 
   final String? label;
   final String? reason;
   final Widget child;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +199,10 @@ class _Labelled extends StatelessWidget {
         if (reason != null) ...[
           const SizedBox(height: NvSpace.s1),
           Text(reason!, style: NvText.caption),
+        ],
+        if (errorText != null) ...[
+          const SizedBox(height: NvSpace.s1),
+          NvErrorLine(errorText!),
         ],
       ],
     );

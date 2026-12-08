@@ -77,10 +77,6 @@ class LoadForTripSummary extends StatelessWidget {
               Text(
                   "${formatKg(load.weightKg)} · pickup ${formatDateRange(load.firstPickupDay, load.lastPickupDay)}",
                   style: NvText.body),
-              const SizedBox(height: NvSpace.s2),
-              const Text(
-                  "NaviG8r sets the pickup and drop area from the load. The shipper may book your trip, another carrier's, or none. Other shippers can book any capacity left.",
-                  style: NvText.caption),
             ],
           ),
         ),

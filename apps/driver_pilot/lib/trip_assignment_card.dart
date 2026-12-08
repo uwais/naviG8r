@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'authorization_session.dart';
 import 'eway_bill_words.dart';
 import 'pilot_api.dart';
+import 'ui/format.dart';
 import 'ui/nv_button.dart';
 import 'ui/nv_choice.dart';
 import 'ui/nv_message.dart';
@@ -233,8 +234,10 @@ class _TripAssignmentCardState extends State<TripAssignmentCard> {
 }
 
 /// "Who drives this trip?": the drivers with none chosen (spec: nothing preselected), then the trucks with the
-/// trip's own truck chosen, so the truck can still be changed here as before. Saves, then closes with the result;
-/// a refusal keeps the sheet open with the choices kept.
+/// trip's own truck chosen, so the truck can still be changed here as before. A truck that carries less than the
+/// trip cannot be chosen and is never preselected; the trip's own truck stays choosable, since the server lets a
+/// trip keep it (trips named before 3 Dec 2026). Saves, then closes with the result; a refusal keeps the sheet
+/// open with the choices kept.
 class _AssignSheet extends StatefulWidget {
   const _AssignSheet(
       {required this.trip,
@@ -255,8 +258,9 @@ class _AssignSheet extends StatefulWidget {
 class _AssignSheetState extends State<_AssignSheet> {
   String? _driverUserId;
   // A truck no longer in the fleet (a deactivated one, say) shows as unchosen, so it is not sent.
-  late String? _vehicleId = widget.vehicles
-          .any((vehicle) => vehicle['id'] == widget.trip['assignedVehicleId'])
+  late String? _vehicleId = widget.vehicles.any((vehicle) =>
+          vehicle['id'] == widget.trip['assignedVehicleId'] &&
+          !_carriesLessThanTrip(vehicle))
       ? widget.trip['assignedVehicleId'] as String
       : null;
   bool _saving = false;
@@ -277,6 +281,15 @@ class _AssignSheetState extends State<_AssignSheet> {
   String _driverName(Map<String, dynamic> driver) =>
       _text(driver['displayName']) ?? 'Driver';
 
+  /// "Synthetic Driver A (phone ends 0009)": the last 4 phone digits tell two people with one name apart. The server
+  /// sends only those 4; a person with no phone on record shows the name alone.
+  String _driverRowLabel(Map<String, dynamic> driver) {
+    final lastFour = _text(driver['phoneLastFour']);
+    return lastFour == null
+        ? _driverName(driver)
+        : '${_driverName(driver)} (phone ends $lastFour)';
+  }
+
   /// Only a driver newly chosen, other than yourself, is sent a notice (the server's rule), so the words follow
   /// the choice made.
   String _savedWordsFor(Map<String, dynamic> driver) {
@@ -296,6 +309,31 @@ class _AssignSheetState extends State<_AssignSheet> {
     return const ['SMALL', 'MEDIUM', 'LARGE'].contains(size)
         ? vehicleClassLabel(size as String)
         : null;
+  }
+
+  // A server from before 3 Dec 2026 sends no kilograms; such a truck shows none and can be chosen.
+  num? _kilograms(Map<String, dynamic> vehicle) {
+    final kilograms = vehicle['capacityKg'];
+    return kilograms is num && kilograms > 0 ? kilograms : null;
+  }
+
+  bool _carriesLessThanTrip(Map<String, dynamic> vehicle) {
+    final kilograms = _kilograms(vehicle);
+    final tripKilograms = widget.trip['capacityKg'];
+    return kilograms != null &&
+        tripKilograms is num &&
+        kilograms < tripKilograms;
+  }
+
+  String? _caption(Map<String, dynamic> vehicle) {
+    final kilograms = _kilograms(vehicle);
+    final carries = kilograms == null
+        ? null
+        : _carriesLessThanTrip(vehicle)
+            ? 'Carries ${formatKg(kilograms)}, less than this trip'
+            : 'Carries ${formatKg(kilograms)}';
+    final words = [_sizeWords(vehicle), carries].whereType<String>();
+    return words.isEmpty ? null : words.join(' · ');
   }
 
   Future<void> _save() async {
@@ -381,7 +419,7 @@ class _AssignSheetState extends State<_AssignSheet> {
         NvChoiceRows<String>(
           options: [
             for (final driver in widget.drivers)
-              NvChoice(driver['userId'] as String, _driverName(driver)),
+              NvChoice(driver['userId'] as String, _driverRowLabel(driver)),
           ],
           selected: _driverUserId,
           onChanged: (value) => setState(() => _driverUserId = value),
@@ -399,7 +437,10 @@ class _AssignSheetState extends State<_AssignSheet> {
           options: [
             for (final vehicle in widget.vehicles)
               NvChoice(vehicle['id'] as String, _truckNumber(vehicle),
-                  caption: _sizeWords(vehicle), labelIsIdentifier: true),
+                  caption: _caption(vehicle),
+                  labelIsIdentifier: true,
+                  enabled: !_carriesLessThanTrip(vehicle) ||
+                      vehicle['id'] == widget.trip['assignedVehicleId']),
           ],
           selected: _vehicleId,
           onChanged: (value) => setState(() => _vehicleId = value),

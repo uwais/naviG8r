@@ -105,8 +105,8 @@ bool paymentNotTaken(String? paymentStatus) =>
     paymentStatus == "CREATED" || paymentStatus == "FAILED";
 
 /// [tripStatus] is the trip's status when the screen loaded the trip; without it a started trip
-/// reads as not started yet. [paymentStatus] is the payment's status where the screen has it; the
-/// list cards do not (RECON gap 16).
+/// reads as not started yet. [paymentStatus] is the payment's status: the shipment screen reads the
+/// payment, and the shipper's shipment list sends it on each card.
 ShipmentProgress shipmentProgress(Map<String, dynamic> shipment,
     {String? tripStatus, String? paymentStatus, DateTime? now}) {
   final status = shipment["status"]?.toString() ?? "";
@@ -157,6 +157,12 @@ ShipmentProgress shipmentProgress(Map<String, dynamic> shipment,
         ShipmentStepName.onTheWay,
         ShipmentActor.carrier,
         "$carrier confirms delivery"
+      ),
+    // The server refuses Accept until the booking is paid, so "accepts" would promise what cannot happen yet.
+    _ when waitingForCarrier && unpaid => (
+        ShipmentStepName.carrierAccepts,
+        ShipmentActor.carrier,
+        "$carrier can accept once you pay"
       ),
     // No stored answer to the step-0 question, so the nearest row is "needed / not needed".
     _ when waitingForCarrier || status != "BOOKED" => (

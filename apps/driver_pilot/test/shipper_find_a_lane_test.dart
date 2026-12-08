@@ -330,16 +330,19 @@ void main() {
       expect(server.countOf('/v1/customer/eligible-anchor-trips'), 0);
     });
 
-    testWidgets('Match refuses a weight over 100000 kg before searching',
+    testWidgets('Match refuses a weight over 1,00,000 kg before searching',
         (tester) async {
       final server = await showShipperApp(tester, '/customer/trips?tab=match');
       await tester.pumpAndSettle();
       await searchPlace(tester, 'Pickup', 'Bommasandra, Bengaluru');
       await searchPlace(tester, 'Drop', 'Guindy, Chennai');
-      await tester.enterText(field('Weight'), '100001');
+      await tester.enterText(field('Weight'), '900000');
       await tester.tap(find.text('Find trips'));
       await tester.pumpAndSettle();
-      expect(find.text('Enter a weight of 100000 kg or less.'), findsOneWidget,
+      expect(tester.widget<TextField>(field('Weight')).controller!.text,
+          '9,00,000',
+          reason: 'hand test, 2 Dec: grouped, it no longer reads like the limit');
+      expect(find.text('Enter a weight of 1,00,000 kg or less.'), findsOneWidget,
           reason: 'the server takes no more, so the app says so first');
       expect(server.countOf('/v1/customer/eligible-anchor-trips'), 0);
     });

@@ -322,6 +322,8 @@ test("V1 assisted publish, booking and POD forms execute with attribution", asyn
     ["Reason code", "CARRIER_REQUEST"],
   ])
     await publish.getByLabel(label, { exact: true }).fill(value);
+  // Carrier A's trucks are all Medium, and a trip must match a truck's size.
+  await publish.getByLabel("Vehicle class", { exact: true }).selectOption("MEDIUM");
   await publish.getByRole("button").click();
   await expect(page.locator("#notice")).toContainText("Publish trip completed");
   const tripId = (await page.locator("#notice").innerText())

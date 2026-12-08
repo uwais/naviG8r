@@ -102,17 +102,44 @@ test("naming a driver already on a trip in progress warns but still saves", asyn
   assert.deepEqual([free.status, free.body.driverBusy], [200, false]);
 });
 
-test("the fleet list gives owners trucks and driver names, never phone numbers; drivers cannot read it", async t => {
+test("the fleet list gives owners trucks, driver names and only the last 4 phone digits; drivers cannot read it", async t => {
   const { f, first, second } = await fleetWithTwoDrivers(t);
   const fleet = await f.request("/v1/pilot/carrier/fleet", "GET", undefined, f.tokens.carrierA);
   assert.equal(fleet.status, 200);
   assert.deepEqual(ids((fleet.body.vehicles as Array<{ id: string }>)), [f.carrierA.vehicle.id, first.vehicleId, second.vehicleId].sort());
-  assert.deepEqual((fleet.body.drivers as Array<{ userId: string }>).map((driver) => driver.userId).sort(), [f.carrierA.user.id, first.userId, second.userId].sort());
+  const vehicles = fleet.body.vehicles as Array<{ id: string; capacityKg: number }>;
+  assert.deepEqual(
+    Object.fromEntries(vehicles.map((vehicle) => [vehicle.id, vehicle.capacityKg])),
+    { [f.carrierA.vehicle.id]: 1000, [first.vehicleId]: 1000, [second.vehicleId]: 1000 },
+    "each truck carries its capacity, for Add a trip and the Company page",
+  );
+  const drivers = fleet.body.drivers as Array<{ userId: string; phoneLastFour?: string }>;
+  assert.deepEqual(
+    Object.fromEntries(drivers.map((driver) => [driver.userId, driver.phoneLastFour])),
+    { [f.carrierA.user.id]: "0003", [first.userId]: "0013", [second.userId]: "0014" },
+    "each person carries the last 4 digits only, so the office can tell people apart",
+  );
   const text = JSON.stringify(fleet.body);
   for (const phone of ["8000000003", "8000000013", "8000000014"]) assert.equal(text.includes(phone), false, `${phone} stays on the server`);
   assert.equal(text.includes(f.carrierB.vehicle.id), false, "another carrier's trucks are not offered");
   assert.equal((await f.request("/v1/pilot/carrier/fleet", "GET", undefined, first.token)).status, 403);
   assert.equal((await f.request("/v1/pilot/carrier/fleet", "GET", undefined, f.tokens.shipperA)).status, 403);
+});
+
+test("a driver with no phone on record is listed by name only", async t => {
+  const { f, first } = await fleetWithTwoDrivers(t);
+  f.store.users.set(first.userId, { ...f.store.users.get(first.userId)!, phone: "" });
+  const fleet = await f.request("/v1/pilot/carrier/fleet", "GET", undefined, f.tokens.carrierA);
+  const row = (fleet.body.drivers as Array<Record<string, unknown>>).find((driver) => driver.userId === first.userId);
+  assert.deepEqual(row, { userId: first.userId, displayName: "Synthetic Driver One" });
+});
+
+test("a truck with no capacity on record is listed with 0 kg, so Add a trip treats it as too small", async t => {
+  const { f, first } = await fleetWithTwoDrivers(t);
+  f.store.vehicles.set(first.vehicleId, { ...f.store.vehicles.get(first.vehicleId)!, capacityKg: 0 });
+  const fleet = await f.request("/v1/pilot/carrier/fleet", "GET", undefined, f.tokens.carrierA);
+  const truck = (fleet.body.vehicles as Array<{ id: string; capacityKg: number }>).find((vehicle) => vehicle.id === first.vehicleId);
+  assert.equal(truck?.capacityKg, 0);
 });
 
 test("a trip the solo owner-operator publishes names them and their truck; a dispatcher's and older trips stay unassigned", async t => {

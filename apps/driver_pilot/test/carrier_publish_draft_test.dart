@@ -58,7 +58,7 @@ void main() {
         router.go('/screen');
         await tester.pumpAndSettle();
         expect(fieldTexts(tester),
-            ['Hoskote', 'Kolar', '1000'],
+            ['Hoskote', 'Kolar', '1,000'],
             reason: 'owner run: leaving Publish wiped the form');
         expect(find.byType(GoogleMap), findsOneWidget,
             reason: 'both places keep their points, so the one map shows');
@@ -138,7 +138,7 @@ void main() {
         router.go('/screen');
         await tester.pumpAndSettle();
         expect(fieldTexts(tester),
-            ['Hoskote', 'Kolar', '1000'],
+            ['Hoskote', 'Kolar', '1,000'],
             reason: 'the places and the room are still good');
         expect(find.text('Choose a date'), findsNWidgets(2),
             reason: 'review: yesterday was restored and sent to the server');

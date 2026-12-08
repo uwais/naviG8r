@@ -15,6 +15,7 @@ Owner sign-off received. Ship by merging this work to `main`, deploying Render s
 | Logo / brand | Typographic wordmark in layout; official files in `apps/www/public/brand/` for selective manual use |
 | Claims | Soft / professional; do not overstate unshipped features |
 | Domains | `navig8r.org` + `www.navig8r.org` |
+| Markets | `/` United States orchestration (default) · `/in/` India marketplace |
 | Bot guard | Contact: FormSubmit reCAPTCHA now; Cloudflare Turnstile when `VITE_TURNSTILE_SITE_KEY` is set. Explore: Turnstile or math/checkbox. Next backend contender: Formspree (Render integration). |
 
 ## Contact form (FormSubmit → Turnstile → Formspree)

@@ -99,7 +99,9 @@ class _CustomerShipmentsScreenState extends State<CustomerShipmentsScreen> {
   _ShipmentRow _row(Map<String, dynamic> shipment) {
     final lane = laneOfShipment(shipment, _lanesById);
     final tripStatus = lane?["status"]?.toString();
-    final progress = shipmentProgress(shipment, tripStatus: tripStatus);
+    final progress = shipmentProgress(shipment,
+        tripStatus: tripStatus,
+        paymentStatus: shipment["paymentStatus"]?.toString());
     final needsYou = _needsYou(shipment);
     final id = shipment["id"]?.toString() ?? "";
     return (
