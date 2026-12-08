@@ -404,8 +404,9 @@ test("V1 administration, refund and payout forms preserve their role boundaries"
 }) => {
   await login(page, "8000000011");
   page.on("dialog", (d) => d.accept());
+  // A staff member, not a shipper's team member: the server refuses to make a shipper or carrier account staff.
   const access = action(page, "Set internal roles");
-  await access.getByLabel("Registered user ID").fill("user-member");
+  await access.getByLabel("Registered user ID").fill("user-admin-finance");
   await access.getByLabel("Roles (comma separated)").fill("OPS");
   await access.getByLabel("Reason code").fill("ACCESS_REVIEW");
   await access.getByRole("button").click();
@@ -414,7 +415,7 @@ test("V1 administration, refund and payout forms preserve their role boundaries"
   );
   await screenshot(page, "18-internal-role-grant");
   const roles = action(page, "Set membership roles");
-  await roles.getByLabel("User ID", { exact: true }).fill("user-member");
+  await roles.getByLabel("User ID", { exact: true }).fill("user-admin-finance");
   await roles.getByLabel("Target organization ID").fill("platform");
   await roles.getByLabel("Reason code").fill("ACCESS_REVOKED");
   await roles.getByRole("button").click();
@@ -422,7 +423,7 @@ test("V1 administration, refund and payout forms preserve their role boundaries"
     "Set membership roles completed",
   );
   const deactivate = action(page, "Deactivate user");
-  await deactivate.getByLabel("User ID", { exact: true }).fill("user-member");
+  await deactivate.getByLabel("User ID", { exact: true }).fill("user-admin-finance");
   await deactivate.getByLabel("Reason code").fill("ACCOUNT_CLOSED");
   await deactivate.getByRole("button").click();
   await expect(page.locator("#notice")).toContainText(
