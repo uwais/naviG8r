@@ -807,11 +807,12 @@ export async function createApp(options: {
         const m = store.memberships.get(key), org = store.organizations.get(String(body?.orgId));
         if (!m || !org || m.inactiveAtUtcMs != null || org.inactiveAtUtcMs != null) throw new AuthorizationError("not_found", 404);
         if (!Array.isArray(body.roles) || body.roles.some((r: string) => !ROLES.includes(r as never) || !compatibleRole(r, org))) throw new AuthorizationError("invalid_role", 400);
-        // Counted only once the change is known to be valid, so refused requests use up none of the shared writes.
-        if (org.kind === "PLATFORM") { requireReasonCode(); consumeStaffWrite(); }
+        if (org.kind === "PLATFORM") requireReasonCode();
         const before = store.membershipRoles.get(key) ?? legacyRoles(m, org);
         const roles = [...new Set<string>(body.roles)] as import("./rbac.ts").Role[];
         assertAdminRemains(store, m.userId, org.id, roles);
+        // Counted only once the change is known to be valid, so refused requests use up none of the shared writes.
+        if (org.kind === "PLATFORM") consumeStaffWrite();
         store.membershipRoles.set(key, roles);
         for (const role of before.filter(r => !roles.includes(r))) recordAudit(store, "ROLE_REMOVED", "membership", key, role, "REMOVED");
         for (const role of roles.filter(r => !before.includes(r))) recordAudit(store, "ROLE_ASSIGNED", "membership", key, "ABSENT", role);

@@ -66,7 +66,7 @@ Use a fresh seed run when repeating destructive synthetic scenarios. Changes mad
 ## Manual acceptance steps
 
 1. Open [V1 admin](http://127.0.0.1:3139/admin/v1). Sign in as 8000000011. Inspect all ten data tabs, search, record details and pagination. Try desktop and 390px width; wide tables scroll within their container.
-2. Use **Compact dashboard (V2)**. Verify the same selected internal organization, current role editor, carrier review queue and payment controls. Return using **Open full dashboard (V1)**. Existing `/admin` and `/ops` must still show V2.
+2. Use **Compact dashboard (V2)**. Verify the same selected internal organization, current role editor, carrier review queue and payment controls. Return using **Open full dashboard (V1)**. `/ops` and `/admin/v2` must still show V2; `/admin` is the redesigned page.
 3. In a separate browser context, test ADMIN-only, OPS-only and FINANCE-only accounts. ADMIN has account tools but no payment execution; OPS has operational forms/KYC but no Finance actions; FINANCE has payment tools but no role management or trip publishing. Changing the URL does not change access.
 4. **Create carrier:** use a synthetic carrier name, owner `user-carrier-a`, and reason `PILOT_ONBOARDING`. Confirm it appears with NOT_STARTED compliance. Record its organization ID from the success message. Reusing a request after a network retry does not duplicate the carrier.
 5. In **Carrier compliance review**, supply `DOCUMENTS_REVIEWED` and approve the new carrier. Verify the confirmation and that it disappears from the pending queue in V1 and V2. A carrier account cannot approve itself.
@@ -105,7 +105,7 @@ CI: `dashboard.yml` runs TypeScript, unit/HTTP tests, PostgreSQL round trips and
 
 ## Rollback
 
-Keep `/admin` and `/ops` pointing to V2. If V1 must be disabled, remove its two page routes and version links while retaining V2 and the existing shared data. Do not revert the RBAC migration, KYC statuses or audit records. If a backend rollback is needed, revert the feature code through review; no destructive database downgrade is needed for this implementation.
+Keep `/ops` and `/admin/v2` pointing to V2 (`/admin` serves the redesigned page). If V1 must be disabled, remove its two page routes and version links while retaining V2 and the existing shared data. Do not revert the RBAC migration, KYC statuses or audit records. If a backend rollback is needed, revert the feature code through review; no destructive database downgrade is needed for this implementation.
 
 ## Local verification results (2026-09-27)
 

@@ -83,7 +83,7 @@ not shown: the carrier cards need `kyc.verify`, the e-way bill cards `eway_bill.
 requests and the Load Board stay for every staff role. Hiding is display only: the server still checks every request.
 
 Someone with no platform organization (a shipper, a carrier) is told after the code, never before it, so the page
-does not reveal who is staff. They stay on the sign-in screen with the staff-only line and Use another number, their
+does not reveal who is staff. They stay on the sign-in screen with "Invalid number." and Use another number, their
 session is dropped, and nothing else loads (`showNotStaff` in `opsConsoleBeta.ts`). The older role routes (`/v1/roles` on the platform organization,
 `/v1/ops/dashboard-access`, `/v1/ops-admins`) need a reason and count toward the same limit
 (counted only once a change passes its checks, so a refused one uses up nothing). The V2 page's Membership roles form (`opsPortal.ts`) sends the

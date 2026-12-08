@@ -21,7 +21,7 @@ test("a signed-out visitor sees only sign-in, and today's page still loads", asy
 
   await page.locator("#signin").getByLabel("Phone").fill("8000009999");
   await page.getByRole("button", { name: "Send code" }).click();
-  await expect(page.locator("#signinResult")).toHaveText("Couldn't send the code: no account uses that phone number.");
+  await expect(page.locator("#signinResult")).toHaveText("No NaviG8r account uses this number in India. Check the country you chose.");
   await expect(page.getByRole("button", { name: "Send code" })).toBeEnabled();
 
   // Changing the number while a code reply is still on its way must drop that reply.

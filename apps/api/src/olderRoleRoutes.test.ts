@@ -115,6 +115,13 @@ test("/v1/roles on the platform organization does not count a change refused as 
   assert.equal(saved.status, 200);
 });
 
+test("/v1/roles on the platform organization does not count a change refused for removing the last admin", async t => {
+  const f = await httpFixture(t);
+  await refuseThirtyOneTimes(f, [["/v1/roles", "POST", { userId: f.admin.user.id, orgId: f.admin.orgId, roles: ["OPS"] }, "cannot_revoke_last_admin"]]);
+  const saved = await f.request("/v1/roles", "POST", { userId: f.ops.user.id, orgId: f.ops.orgId, roles: ["OPS"] }, f.tokens.admin, roleChange);
+  assert.equal(saved.status, 200);
+});
+
 type Refusal = readonly [path: string, method: string, body: unknown, error: string];
 
 /** Sends 31 refused requests, one more than the staff write limit, cycling through the given refusals. */
