@@ -39,6 +39,7 @@ Notes:
 - **Persistence** (see `apps/api/prisma/schema.prisma`):
   - Default **`PERSISTENCE` unset or not `DB`**: in-memory store + **`DATA_FILE`** (path to JSON snapshot; persists on writes).
   - **`PERSISTENCE=DB`**: Postgres via Prisma (`DATABASE_URL` required). Bootstrap schema: `cd apps/api && npx prisma db push`. No importer from legacy `store.json` is wired yet (greenfield pilots only).
+- **Alpha/beta test stores**: see [`apps/api/data/README.md`](apps/api/data/README.md). Alpha and beta write directly to their bundled JSON files; those Render services do not use persistent disks, so changes reset when Render restarts or redeploys the container.
 - **Razorpay (test)** — set `PAYMENT_PROVIDER=RAZORPAY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and register webhook URL **`POST /v1/payments/razorpay/webhook`** (raw JSON body; header `x-razorpay-signature`). **`GET /health`** reports `persistence` and `paymentProvider`.
 - **Carrier payouts** (`PAYOUTS_MODE`) — controls how `POST /payout-batches/run` settles carrier earnings. This is **independent** of `PAYMENT_PROVIDER`: `PAYMENT_PROVIDER` governs charging the **customer**, while `PAYOUTS_MODE` governs paying the **carrier**.
   - **Unset / `BOOKKEEPING` (default):** the payout batch is **bookkeeping only** — eligible ledger lines flip `ACCRUED → PAID` and a per-carrier transfer record is written, but **no money actually leaves the account**. Use this for the pilot until real disbursement is needed. Carrier payout setup (`POST /v1/pilot/carrier/payout-setup`) just records intent (`kycStatus=SUBMITTED`); the name, IFSC and account number are all required and format-checked, as in `RAZORPAYX` mode, but none is kept.
@@ -65,4 +66,10 @@ node --experimental-strip-types --test "packages/**/src/**/*.test.ts" "apps/**/s
 - `docs/android-option-a-apk-pilot.md`: build/install signed APK + emulator demo steps
 - `docs/DEPLOY.md`: GitHub push + notes on external hosting (Vercel vs API)
 - `docs/RENDER.md`: deploy the Node API to Render (Docker + disk + env vars)
+
+### Alpha and beta demo stores
+
+`apps/api/data/store-alpha.json` and `apps/api/data/store-beta.json` are synthetic version-8 stores for manual QA. They share the same ten test accounts and phone numbers so Firebase's fixed test-phone code can be configured once and used in both environments. The account roster and the rules for updating the snapshots are documented in [`apps/api/data/README.md`](apps/api/data/README.md).
+
+The Docker image copies `apps/api/data` into `/app/apps/api/data` and runs with `/app/apps/api` as its working directory. Render sets alpha's `DATA_FILE=./data/store-alpha.json` and beta's `DATA_FILE=./data/store-beta.json`, making each checked-in file the live store. No persistent disk is attached. Runtime changes live in the container filesystem and reset to the checked-in version on a Render restart or redeploy; this avoids disk charges and makes each fresh container a clean QA reset.
 

@@ -44,14 +44,13 @@ You must still expose **`packages/core`** to the process: either deploy from a l
 - `OPS_ADMIN_PHONES` (optional, for the first platform admin): comma-separated, each number with its country code, e.g. `+91` then 10 digits or `+1` then 10 digits (`+91XXXXXXXXXX,+12025550143`). A bare 10-digit entry is ignored, and the API logs a warning at startup naming only its position in the list. The person must already have an account; their next successful phone sign-in makes them a platform admin, but only while no admin exists yet; after that, admins add staff on the admin page. Removing a number from the list later does not remove the admin: revoke on the admin page. A revoked admin stays revoked even while still listed. Someone who already uses the app for a shipper or carrier company is asked to choose a company on their next app load, as with any second membership.
 
 These request counters live in the API process. The current Render API runs as a single instance; if it is scaled to multiple instances, move the IP counter to shared storage (for example Redis) before scaling so limits apply across instances.
-- `**DATA_FILE**` (recommended for persistence):
-  - If you attach a **Render Disk**, mount it (example) at `/data` and set:
-    - `DATA_FILE=/data/store.json`
+- `DATA_FILE` (file persistence): production uses `/data/store.json` on its attached disk. The Docker `WORKDIR` is `/app/apps/api`; alpha uses `./data/store-alpha.json` and beta uses `./data/store-beta.json`, relative to that directory.
 
-1. **Disk (recommended)**
+1. **Disk (production persistence)**
 
-- Add a **Disk**, mount path `/data`, size 1GB (plan-dependent)
+- Production attaches a **Disk** at `/data`, with `DATA_FILE=/data/store.json`.
 - Without a disk, the JSON store is **ephemeral** on redeploys/restarts.
+- Alpha and beta intentionally have no disk and write directly to their bundled JSON files under `/app/apps/api/data/`. Their relative `DATA_FILE` paths resolve from the Docker `WORKDIR` (`/app/apps/api`). Startup timestamp rebasing runs only when `NODE_ENV` is `alpha` or `beta`; production data is not rebased. Alpha/beta changes reset to the image's checked-in files on Render restart or redeploy. This saves disk charges; use a disk only if QA changes must survive those events.
 
 1. Deploy, then verify:
 

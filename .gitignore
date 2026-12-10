@@ -17,6 +17,8 @@ node_modules/
 # Node API local persisted state (pilot data — do not commit real PII)
 data/*.json
 apps/api/data/*.json
+!apps/api/data/store-alpha.json
+!apps/api/data/store-beta.json
 
 # Flutter
 apps/driver_pilot/.dart_tool/

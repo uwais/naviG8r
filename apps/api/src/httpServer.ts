@@ -21,7 +21,7 @@ import http from "node:http";
 import { URL } from "node:url";
 import { createOtpDependencies, OtpRateLimitError, pilotOtpCooldownReuse, pilotOtpStart, pilotOtpVerify, verifyBearer, firebasePhoneExchangeVerified } from "./auth.ts";
 import { verifyFirebasePhoneToken } from "./providers/firebasePhoneAuth.ts";
-import { loadStoreFromDisk, saveStoreToDisk } from "./persistence.ts";
+import { loadStoreFromDisk, saveStoreToDisk, rebaseSeedStoreFileIfNeeded } from "./persistence.ts";
 import { FixedWindowRateLimiter } from "./http/rateLimit.ts";
 import { listBoard, listLoadsForOps, listMyLoads, postLoad, withdrawLoad } from "./features/loadBoard/postedLoads.ts";
 import { checkRouteForPostedLoad, recordRouteForPostedLoad, tripEndsForPostedLoad } from "./features/loadBoard/routeForPostedLoad.ts";
@@ -393,6 +393,7 @@ export async function createApp(options: {
     if (process.env.NODE_ENV === "production" && pushFlagEnabled("PUSH_SENDER_ENABLED") && process.env.PUSH_ALLOW_FILE_PRODUCTION !== "1") {
       throw new Error("production_fcm_requires_db_persistence");
     }
+    rebaseSeedStoreFileIfNeeded(dataFilePath!);
     store = loadStoreFromDisk(dataFilePath!);
     rawPersist = async () => {
       captureTerminalConversationWindows(store);

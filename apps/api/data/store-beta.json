@@ -1,0 +1,1511 @@
+{
+  "version": 8,
+  "notificationSequence": 4,
+  "membershipRoles": [
+    [
+      "qa-admin:org-platform-qa",
+      [
+        "ADMIN"
+      ]
+    ],
+    [
+      "qa-ops:org-platform-qa",
+      [
+        "OPS"
+      ]
+    ],
+    [
+      "qa-finance:org-platform-qa",
+      [
+        "FINANCE"
+      ]
+    ],
+    [
+      "qa-admin-finance:org-platform-qa",
+      [
+        "ADMIN",
+        "FINANCE"
+      ]
+    ],
+    [
+      "qa-shipper-admin:org-shipper-north-qa",
+      [
+        "SHIPPER"
+      ]
+    ],
+    [
+      "qa-shipper-multi:org-shipper-north-qa",
+      [
+        "SHIPPER"
+      ]
+    ],
+    [
+      "qa-shipper-multi:org-shipper-south-qa",
+      [
+        "SHIPPER"
+      ]
+    ],
+    [
+      "qa-carrier-solo:org-carrier-solo-qa",
+      [
+        "CARRIER"
+      ]
+    ],
+    [
+      "qa-carrier-solo:org-carrier-pending-qa",
+      [
+        "CARRIER"
+      ]
+    ],
+    [
+      "qa-carrier-solo:org-carrier-rejected-qa",
+      [
+        "CARRIER"
+      ]
+    ],
+    [
+      "qa-fleet-owner:org-carrier-fleet-qa",
+      [
+        "CARRIER"
+      ]
+    ],
+    [
+      "qa-fleet-dispatcher:org-carrier-fleet-qa",
+      [
+        "CARRIER"
+      ]
+    ],
+    [
+      "qa-fleet-driver:org-carrier-fleet-qa",
+      [
+        "CARRIER"
+      ]
+    ],
+    [
+      "qa-shipper-multi:org-shipper-inactive-qa",
+      [
+        "SHIPPER"
+      ]
+    ]
+  ],
+  "auditEvents": [
+    {
+      "id": "audit-kyc-approved-qa",
+      "actorUserId": "qa-ops",
+      "actorOrganizationId": "org-platform-qa",
+      "action": "COMPLIANCE_STATUS_CHANGED",
+      "resourceType": "organization",
+      "resourceId": "org-carrier-fleet-qa",
+      "previousState": "SUBMITTED",
+      "newState": "APPROVED",
+      "reasonCode": "BANK_DETAILS_VERIFIED",
+      "requestId": "qa-request-kyc-1",
+      "timestamp": 1790769600000,
+      "source": "USER"
+    },
+    {
+      "id": "audit-role-change-qa",
+      "actorUserId": "qa-admin",
+      "actorOrganizationId": "org-platform-qa",
+      "action": "ROLE_CHANGED",
+      "resourceType": "membership",
+      "resourceId": "qa-admin-finance:org-platform-qa",
+      "previousState": "ADMIN",
+      "newState": "ADMIN,FINANCE",
+      "reasonCode": "QA_FIXTURE_SETUP",
+      "requestId": "qa-request-role-1",
+      "timestamp": 1791633600000,
+      "source": "USER"
+    },
+    {
+      "id": "audit-kyc-rejected-qa",
+      "actorUserId": "qa-ops",
+      "actorOrganizationId": "org-platform-qa",
+      "action": "COMPLIANCE_STATUS_CHANGED",
+      "resourceType": "organization",
+      "resourceId": "org-carrier-rejected-qa",
+      "previousState": "SUBMITTED",
+      "newState": "REJECTED",
+      "reasonCode": "BANK_DETAILS_MISMATCH",
+      "requestId": "qa-request-kyc-2",
+      "timestamp": 1796212800000,
+      "source": "USER"
+    }
+  ],
+  "carriers": [],
+  "organizations": [
+    {
+      "id": "org-platform-qa",
+      "kind": "PLATFORM",
+      "displayName": "QA NaviG8r Platform",
+      "kycStatus": "APPROVED",
+      "createdAtUtcMs": 1770897600000
+    },
+    {
+      "id": "org-shipper-north-qa",
+      "kind": "CUSTOMER",
+      "displayName": "QA Shipper North",
+      "kycStatus": "APPROVED",
+      "createdAtUtcMs": 1786449600000
+    },
+    {
+      "id": "org-shipper-south-qa",
+      "kind": "CUSTOMER",
+      "displayName": "QA Shipper South",
+      "kycStatus": "APPROVED",
+      "createdAtUtcMs": 1788177600000
+    },
+    {
+      "id": "org-carrier-solo-qa",
+      "kind": "CARRIER_SOLO",
+      "displayName": "QA Solo Carrier",
+      "kycStatus": "APPROVED",
+      "createdAtUtcMs": 1789041600000
+    },
+    {
+      "id": "org-carrier-fleet-qa",
+      "kind": "CARRIER_FLEET",
+      "displayName": "QA Fleet Carrier",
+      "kycStatus": "APPROVED",
+      "createdAtUtcMs": 1789905600000
+    },
+    {
+      "id": "org-carrier-pending-qa",
+      "kind": "CARRIER_FLEET",
+      "displayName": "QA Carrier Awaiting Review",
+      "kycStatus": "SUBMITTED",
+      "createdAtUtcMs": 1796644800000
+    },
+    {
+      "id": "org-carrier-rejected-qa",
+      "kind": "CARRIER_SOLO",
+      "displayName": "QA Carrier Rejected",
+      "kycStatus": "REJECTED",
+      "createdAtUtcMs": 1795521600000
+    },
+    {
+      "id": "org-shipper-inactive-qa",
+      "kind": "CUSTOMER",
+      "displayName": "QA Inactive Membership Org",
+      "kycStatus": "NOT_STARTED",
+      "createdAtUtcMs": 1795089600000
+    }
+  ],
+  "users": [
+    {
+      "id": "qa-admin",
+      "phone": "9000000101",
+      "fullName": "QA Platform Admin",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-ops",
+      "phone": "9000000102",
+      "fullName": "QA Platform Ops",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-finance",
+      "phone": "9000000103",
+      "fullName": "QA Platform Finance",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-admin-finance",
+      "phone": "9000000104",
+      "fullName": "QA Platform Admin Finance",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-shipper-admin",
+      "phone": "9000000105",
+      "fullName": "QA Shipper Admin",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-shipper-multi",
+      "phone": "9000000106",
+      "fullName": "QA Multi Organization User",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-carrier-solo",
+      "phone": "9000000107",
+      "fullName": "QA Solo Carrier Owner",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-fleet-owner",
+      "phone": "9000000108",
+      "fullName": "QA Fleet Owner",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-fleet-dispatcher",
+      "phone": "9000000109",
+      "fullName": "QA Fleet Dispatcher",
+      "createdAtUtcMs": 1794225600000
+    },
+    {
+      "id": "qa-fleet-driver",
+      "phone": "9000000110",
+      "fullName": "QA Fleet Driver",
+      "createdAtUtcMs": 1794225600000
+    }
+  ],
+  "firebaseIdentities": [],
+  "memberships": [
+    {
+      "userId": "qa-admin",
+      "orgId": "org-platform-qa",
+      "role": "ADMIN",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-ops",
+      "orgId": "org-platform-qa",
+      "role": "OPS_AGENT",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-finance",
+      "orgId": "org-platform-qa",
+      "role": "FINANCE",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-admin-finance",
+      "orgId": "org-platform-qa",
+      "role": "ADMIN",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-shipper-admin",
+      "orgId": "org-shipper-north-qa",
+      "role": "CUSTOMER_ADMIN",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-shipper-multi",
+      "orgId": "org-shipper-north-qa",
+      "role": "CUSTOMER_MEMBER",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-shipper-multi",
+      "orgId": "org-shipper-south-qa",
+      "role": "CUSTOMER_ADMIN",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-carrier-solo",
+      "orgId": "org-carrier-solo-qa",
+      "role": "OWNER_DRIVER",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-carrier-solo",
+      "orgId": "org-carrier-pending-qa",
+      "role": "OWNER",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-carrier-solo",
+      "orgId": "org-carrier-rejected-qa",
+      "role": "OWNER",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-fleet-owner",
+      "orgId": "org-carrier-fleet-qa",
+      "role": "OWNER",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-fleet-dispatcher",
+      "orgId": "org-carrier-fleet-qa",
+      "role": "DISPATCHER",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-fleet-driver",
+      "orgId": "org-carrier-fleet-qa",
+      "role": "DRIVER",
+      "createdAtUtcMs": 1794657600000
+    },
+    {
+      "userId": "qa-shipper-multi",
+      "orgId": "org-shipper-inactive-qa",
+      "role": "CUSTOMER_MEMBER",
+      "createdAtUtcMs": 1794657600000,
+      "inactiveAtUtcMs": 1796731200000
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "vehicle-solo-qa",
+      "orgId": "org-carrier-solo-qa",
+      "registrationNumber": "QA-TEST-101",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "createdAtUtcMs": 1791633600000
+    },
+    {
+      "id": "vehicle-fleet-qa-1",
+      "orgId": "org-carrier-fleet-qa",
+      "registrationNumber": "QA-TEST-201",
+      "vehicleClass": "LARGE",
+      "capacityKg": 25000,
+      "createdAtUtcMs": 1792497600000
+    },
+    {
+      "id": "vehicle-fleet-qa-2",
+      "orgId": "org-carrier-fleet-qa",
+      "registrationNumber": "QA-TEST-202",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "createdAtUtcMs": 1792929600000
+    }
+  ],
+  "driverProfiles": [
+    {
+      "userId": "qa-carrier-solo",
+      "orgId": "org-carrier-solo-qa",
+      "primaryVehicleId": "vehicle-solo-qa",
+      "createdAtUtcMs": 1791633600000
+    },
+    {
+      "userId": "qa-fleet-driver",
+      "orgId": "org-carrier-fleet-qa",
+      "primaryVehicleId": "vehicle-fleet-qa-2",
+      "createdAtUtcMs": 1794225600000
+    }
+  ],
+  "otpChallenges": [],
+  "authSessions": [],
+  "anchorTrips": [
+    {
+      "id": "trip-open-solo-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "originCity": "Pune",
+      "destCity": "Mumbai",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "reservedKg": 0,
+      "status": "OPEN",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-solo-qa",
+      "assignedDriverUserId": "qa-carrier-solo"
+    },
+    {
+      "id": "trip-partial-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "originCity": "Bengaluru",
+      "destCity": "Chennai",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "LARGE",
+      "capacityKg": 25000,
+      "reservedKg": 6500,
+      "status": "OPEN",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-fleet-qa-1",
+      "assignedDriverUserId": "qa-fleet-driver"
+    },
+    {
+      "id": "trip-full-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "originCity": "Delhi",
+      "destCity": "Jaipur",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "reservedKg": 12000,
+      "status": "FULL",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-fleet-qa-2",
+      "assignedDriverUserId": "qa-fleet-driver"
+    },
+    {
+      "id": "trip-active-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "originCity": "Ahmedabad",
+      "destCity": "Mumbai",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "LARGE",
+      "capacityKg": 25000,
+      "reservedKg": 11000,
+      "status": "IN_PROGRESS",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-fleet-qa-1",
+      "assignedDriverUserId": "qa-fleet-driver",
+      "startedAtUtcMs": 1796810400000,
+      "startedByUserId": "qa-fleet-driver"
+    },
+    {
+      "id": "trip-completed-solo-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "originCity": "Pune",
+      "destCity": "Nashik",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "reservedKg": 6500,
+      "status": "COMPLETED",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-solo-qa",
+      "assignedDriverUserId": "qa-carrier-solo",
+      "startedAtUtcMs": 1796810400000,
+      "startedByUserId": "qa-carrier-solo",
+      "completedAtUtcMs": 1796814000000,
+      "completedByUserId": "qa-carrier-solo"
+    },
+    {
+      "id": "trip-cancel-request-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "originCity": "Jaipur",
+      "destCity": "Delhi",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "reservedKg": 3000,
+      "status": "CANCEL_REQUESTED",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-solo-qa",
+      "assignedDriverUserId": "qa-carrier-solo",
+      "cancelRequest": {
+        "reasonCode": "ROUTE_CHANGED",
+        "note": "Synthetic QA cancellation scenario",
+        "requestedAtUtcMs": 1796814000000
+      }
+    },
+    {
+      "id": "trip-cancelled-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "originCity": "Chennai",
+      "destCity": "Hyderabad",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "reservedKg": 0,
+      "status": "CANCELLED",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-fleet-qa-2",
+      "assignedDriverUserId": "qa-fleet-driver",
+      "cancelRequest": {
+        "reasonCode": "ROUTE_CHANGED",
+        "note": "Synthetic QA cancellation scenario",
+        "requestedAtUtcMs": 1796814000000
+      }
+    },
+    {
+      "id": "trip-load-route-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "originCity": "Mumbai",
+      "destCity": "Pune",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "reservedKg": 0,
+      "status": "OPEN",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-fleet-qa-1",
+      "assignedDriverUserId": "qa-fleet-driver"
+    },
+    {
+      "id": "trip-load-booked-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "originCity": "Bengaluru",
+      "destCity": "Mysuru",
+      "windowStart": "2026-12-15T08:00:00+05:30",
+      "windowEnd": "2026-12-15T18:00:00+05:30",
+      "vehicleClass": "MEDIUM",
+      "capacityKg": 12000,
+      "reservedKg": 3500,
+      "status": "OPEN",
+      "createdAtUtcMs": 1796644800000,
+      "assignedVehicleId": "vehicle-solo-qa",
+      "assignedDriverUserId": "qa-carrier-solo"
+    }
+  ],
+  "shipments": [
+    {
+      "id": "shipment-unpaid-qa",
+      "anchorTripId": "trip-partial-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-north-qa",
+      "customerOrgName": "QA Shipper North",
+      "bookedByPhone": "9000000105",
+      "bookedByUserId": "qa-shipper-admin",
+      "weightKg": 2500,
+      "pickupAddress": "Bengaluru QA Warehouse",
+      "dropAddress": "Chennai QA Receiving Dock",
+      "status": "PENDING_CARRIER_ACCEPT",
+      "grossPaise": 2500000,
+      "commissionPaise": 250000,
+      "netToCarrierPaise": 2250000,
+      "paymentId": "payment-created-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796817000000,
+      "updatedAtUtcMs": 1796817000000
+    },
+    {
+      "id": "shipment-ready-qa",
+      "anchorTripId": "trip-partial-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 3000,
+      "pickupAddress": "Bengaluru QA Warehouse",
+      "dropAddress": "Chennai QA Receiving Dock",
+      "status": "PENDING_CARRIER_ACCEPT",
+      "grossPaise": 3000000,
+      "commissionPaise": 300000,
+      "netToCarrierPaise": 2700000,
+      "paymentId": "payment-authorized-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "ewayBill": {
+        "kind": "BILL",
+        "billNumber": "999999999999",
+        "invoiceNumber": "QA-INV-READY",
+        "truckNumber": "QA-TEST-201",
+        "validUntilUtcMs": 1797681600000,
+        "enteredAtUtcMs": 1796644800000,
+        "enteredByUserId": "qa-shipper-multi",
+        "check": {
+          "result": "PROBLEM",
+          "problemReason": "DETAILS_DO_NOT_MATCH",
+          "checkedAtUtcMs": 1796814000000,
+          "checkedByUserId": "qa-ops"
+        }
+      }
+    },
+    {
+      "id": "shipment-booked-qa",
+      "anchorTripId": "trip-active-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-north-qa",
+      "customerOrgName": "QA Shipper North",
+      "bookedByPhone": "9000000105",
+      "bookedByUserId": "qa-shipper-admin",
+      "weightKg": 4000,
+      "pickupAddress": "Ahmedabad QA Warehouse",
+      "dropAddress": "Mumbai QA Receiving Dock",
+      "status": "BOOKED",
+      "grossPaise": 4000000,
+      "commissionPaise": 400000,
+      "netToCarrierPaise": 3600000,
+      "paymentId": "payment-booked-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "acceptedAtUtcMs": 1796644800000,
+      "acceptedByUserId": "qa-fleet-owner"
+    },
+    {
+      "id": "shipment-pod-hold-qa",
+      "anchorTripId": "trip-active-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 3500,
+      "pickupAddress": "Ahmedabad QA Warehouse",
+      "dropAddress": "Mumbai QA Receiving Dock",
+      "status": "PENDING_RELEASE",
+      "grossPaise": 3500000,
+      "commissionPaise": 350000,
+      "netToCarrierPaise": 3150000,
+      "paymentId": "payment-pod-hold-qa",
+      "podAtUtcMs": 1796810400000,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "acceptedAtUtcMs": 1796644800000,
+      "acceptedByUserId": "qa-fleet-owner",
+      "podSubmittedByUserId": "qa-fleet-driver",
+      "podNotes": "Synthetic proof-of-delivery scenario",
+      "podPhotos": [
+        {
+          "id": "7e4f2f90-0000-4000-8000-000000000001",
+          "contentType": "image/png",
+          "bytes": 822,
+          "sha256": "7bd7d90176b2f6e2ecb264bc17304163ef0bfda7134da058d8e0cec7b4ae138c",
+          "uploadedAtUtcMs": 1796810400000,
+          "uploadedByUserId": "qa-fleet-driver"
+        }
+      ]
+    },
+    {
+      "id": "shipment-pod-accepted-qa",
+      "anchorTripId": "trip-active-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-north-qa",
+      "customerOrgName": "QA Shipper North",
+      "bookedByPhone": "9000000105",
+      "bookedByUserId": "qa-shipper-admin",
+      "weightKg": 3500,
+      "pickupAddress": "Ahmedabad QA Warehouse",
+      "dropAddress": "Mumbai QA Receiving Dock",
+      "status": "PENDING_RELEASE",
+      "grossPaise": 3500000,
+      "commissionPaise": 350000,
+      "netToCarrierPaise": 3150000,
+      "paymentId": "payment-pod-accepted-qa",
+      "podAtUtcMs": 1796724000000,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "acceptedAtUtcMs": 1796644800000,
+      "acceptedByUserId": "qa-fleet-owner",
+      "podSubmittedByUserId": "qa-fleet-driver",
+      "podNotes": "Synthetic proof-of-delivery scenario",
+      "podPhotos": [
+        {
+          "id": "7e4f2f90-0000-4000-8000-000000000002",
+          "contentType": "image/png",
+          "bytes": 822,
+          "sha256": "7bd7d90176b2f6e2ecb264bc17304163ef0bfda7134da058d8e0cec7b4ae138c",
+          "uploadedAtUtcMs": 1796724000000,
+          "uploadedByUserId": "qa-fleet-driver"
+        }
+      ],
+      "podAcceptedAtUtcMs": 1796724600000,
+      "podAcceptedByUserId": "qa-shipper-admin",
+      "ewayBill": {
+        "kind": "NOT_NEEDED",
+        "notNeededReason": "BELOW_THRESHOLD",
+        "enteredAtUtcMs": 1796644800000,
+        "enteredByUserId": "qa-shipper-admin"
+      }
+    },
+    {
+      "id": "shipment-delivered-qa",
+      "anchorTripId": "trip-completed-solo-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 4000,
+      "pickupAddress": "Pune QA Warehouse",
+      "dropAddress": "Nashik QA Receiving Dock",
+      "status": "DELIVERED",
+      "grossPaise": 4000000,
+      "commissionPaise": 400000,
+      "netToCarrierPaise": 3600000,
+      "paymentId": "payment-delivered-qa",
+      "podAtUtcMs": 1796558400000,
+      "firstPayoutEligibleAtUtcMs": 1797163200000,
+      "payoutBatchCutoffUtcMs": 1797422400000,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "acceptedAtUtcMs": 1796644800000,
+      "acceptedByUserId": "qa-carrier-solo",
+      "podSubmittedByUserId": "qa-carrier-solo",
+      "podNotes": "Synthetic proof-of-delivery scenario",
+      "podPhotos": [
+        {
+          "id": "7e4f2f90-0000-4000-8000-000000000003",
+          "contentType": "image/png",
+          "bytes": 822,
+          "sha256": "7bd7d90176b2f6e2ecb264bc17304163ef0bfda7134da058d8e0cec7b4ae138c",
+          "uploadedAtUtcMs": 1796558400000,
+          "uploadedByUserId": "qa-carrier-solo"
+        }
+      ],
+      "podAcceptedAtUtcMs": 1796559000000,
+      "podAcceptedByUserId": "qa-shipper-multi",
+      "ewayBill": {
+        "kind": "BILL",
+        "billNumber": "999999999999",
+        "billDate": "2026-12-06",
+        "invoiceNumber": "QA-INV-1001",
+        "truckNumber": "QA-TEST-101",
+        "validUntilUtcMs": 1798545600000,
+        "truckEnteredByUserId": "qa-shipper-admin",
+        "enteredAtUtcMs": 1796558400000,
+        "enteredByUserId": "qa-shipper-multi",
+        "check": {
+          "result": "FOUND",
+          "checkedAtUtcMs": 1796644800000,
+          "checkedByUserId": "qa-ops"
+        }
+      }
+    },
+    {
+      "id": "shipment-cancelled-qa",
+      "anchorTripId": "trip-cancelled-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-north-qa",
+      "customerOrgName": "QA Shipper North",
+      "bookedByPhone": "9000000105",
+      "bookedByUserId": "qa-shipper-admin",
+      "weightKg": 3000,
+      "pickupAddress": "Chennai QA Warehouse",
+      "dropAddress": "Hyderabad QA Receiving Dock",
+      "status": "FAILED_CARRIER_REFUNDED",
+      "grossPaise": 3000000,
+      "commissionPaise": 300000,
+      "netToCarrierPaise": 2700000,
+      "paymentId": "payment-refunded-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "leftBehindAtUtcMs": 1796814000000
+    },
+    {
+      "id": "shipment-late-capture-qa",
+      "anchorTripId": "trip-cancelled-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 2500,
+      "pickupAddress": "Chennai QA Warehouse",
+      "dropAddress": "Hyderabad QA Receiving Dock",
+      "status": "FAILED_CARRIER_REFUNDED",
+      "grossPaise": 2500000,
+      "commissionPaise": 250000,
+      "netToCarrierPaise": 2250000,
+      "paymentId": "payment-late-capture-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "leftBehindAtUtcMs": 1796814000000
+    },
+    {
+      "id": "shipment-load-booked-qa",
+      "anchorTripId": "trip-load-booked-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 3500,
+      "pickupAddress": "Bengaluru QA Warehouse",
+      "dropAddress": "Mysuru QA Receiving Dock",
+      "status": "BOOKED",
+      "grossPaise": 3500000,
+      "commissionPaise": 350000,
+      "netToCarrierPaise": 3150000,
+      "paymentId": "payment-load-booked-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "acceptedAtUtcMs": 1796644800000,
+      "acceptedByUserId": "qa-carrier-solo"
+    },
+    {
+      "id": "shipment-payment-failed-qa",
+      "anchorTripId": "trip-partial-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-north-qa",
+      "customerOrgName": "QA Shipper North",
+      "bookedByPhone": "9000000105",
+      "bookedByUserId": "qa-shipper-admin",
+      "weightKg": 1000,
+      "pickupAddress": "Bengaluru QA Warehouse",
+      "dropAddress": "Chennai QA Receiving Dock",
+      "status": "PENDING_CARRIER_ACCEPT",
+      "grossPaise": 1000000,
+      "commissionPaise": 100000,
+      "netToCarrierPaise": 900000,
+      "paymentId": "payment-failed-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "shipment-delivered-paid-qa",
+      "anchorTripId": "trip-completed-solo-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 2500,
+      "pickupAddress": "Pune QA Warehouse",
+      "dropAddress": "Nashik QA Receiving Dock",
+      "status": "DELIVERED",
+      "grossPaise": 2500000,
+      "commissionPaise": 250000,
+      "netToCarrierPaise": 2250000,
+      "paymentId": "payment-delivered-paid-qa",
+      "podAtUtcMs": 1795780800000,
+      "firstPayoutEligibleAtUtcMs": 1796472000000,
+      "payoutBatchCutoffUtcMs": 1796644800000,
+      "createdAtUtcMs": 1795608000000,
+      "updatedAtUtcMs": 1796299200000,
+      "acceptedAtUtcMs": 1795694400000,
+      "acceptedByUserId": "qa-carrier-solo",
+      "podSubmittedByUserId": "qa-carrier-solo",
+      "podNotes": "Synthetic proof-of-delivery scenario",
+      "podPhotos": [
+        {
+          "id": "7e4f2f90-0000-4000-8000-000000000004",
+          "contentType": "image/png",
+          "bytes": 822,
+          "sha256": "7bd7d90176b2f6e2ecb264bc17304163ef0bfda7134da058d8e0cec7b4ae138c",
+          "uploadedAtUtcMs": 1795780800000,
+          "uploadedByUserId": "qa-carrier-solo"
+        }
+      ],
+      "podAcceptedAtUtcMs": 1795867200000,
+      "podAcceptedByUserId": "qa-shipper-multi",
+      "ewayBill": {
+        "kind": "NOT_NEEDED",
+        "notNeededReason": "BELOW_THRESHOLD",
+        "enteredAtUtcMs": 1795694400000,
+        "enteredByUserId": "qa-shipper-multi"
+      }
+    },
+    {
+      "id": "shipment-full-a-qa",
+      "anchorTripId": "trip-full-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-north-qa",
+      "customerOrgName": "QA Shipper North",
+      "bookedByPhone": "9000000105",
+      "bookedByUserId": "qa-shipper-admin",
+      "weightKg": 7000,
+      "pickupAddress": "Delhi QA Warehouse",
+      "dropAddress": "Jaipur QA Receiving Dock",
+      "status": "BOOKED",
+      "acceptedAtUtcMs": 1796558460000,
+      "acceptedByUserId": "qa-fleet-owner",
+      "grossPaise": 7000000,
+      "commissionPaise": 700000,
+      "netToCarrierPaise": 6300000,
+      "paymentId": "payment-full-a-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796558460000
+    },
+    {
+      "id": "shipment-full-b-qa",
+      "anchorTripId": "trip-full-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 5000,
+      "pickupAddress": "Delhi QA Warehouse",
+      "dropAddress": "Jaipur QA Receiving Dock",
+      "status": "BOOKED",
+      "acceptedAtUtcMs": 1796644860000,
+      "acceptedByUserId": "qa-fleet-owner",
+      "grossPaise": 5000000,
+      "commissionPaise": 500000,
+      "netToCarrierPaise": 4500000,
+      "paymentId": "payment-full-b-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796644860000
+    },
+    {
+      "id": "shipment-cancel-request-qa",
+      "anchorTripId": "trip-cancel-request-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "customerOrgId": "org-shipper-north-qa",
+      "customerOrgName": "QA Shipper North",
+      "bookedByPhone": "9000000105",
+      "bookedByUserId": "qa-shipper-admin",
+      "weightKg": 3000,
+      "pickupAddress": "Delhi QA Warehouse",
+      "dropAddress": "Jaipur QA Receiving Dock",
+      "status": "BOOKED",
+      "acceptedAtUtcMs": 1796644860000,
+      "acceptedByUserId": "qa-fleet-owner",
+      "grossPaise": 3000000,
+      "commissionPaise": 300000,
+      "netToCarrierPaise": 2700000,
+      "paymentId": "payment-cancel-request-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796644860000
+    },
+    {
+      "id": "shipment-hold-released-qa",
+      "anchorTripId": "trip-cancelled-fleet-qa",
+      "carrierId": "org-carrier-fleet-qa",
+      "customerOrgId": "org-shipper-south-qa",
+      "customerOrgName": "QA Shipper South",
+      "bookedByPhone": "9000000106",
+      "bookedByUserId": "qa-shipper-multi",
+      "weightKg": 1200,
+      "pickupAddress": "Delhi QA Warehouse",
+      "dropAddress": "Jaipur QA Receiving Dock",
+      "status": "FAILED_CARRIER_REFUNDED",
+      "acceptedAtUtcMs": 1796472060000,
+      "acceptedByUserId": "qa-fleet-owner",
+      "grossPaise": 1200000,
+      "commissionPaise": 120000,
+      "netToCarrierPaise": 1080000,
+      "paymentId": "payment-hold-released-qa",
+      "podAtUtcMs": null,
+      "firstPayoutEligibleAtUtcMs": null,
+      "payoutBatchCutoffUtcMs": null,
+      "createdAtUtcMs": 1796472000000,
+      "updatedAtUtcMs": 1796472060000
+    }
+  ],
+  "payments": [
+    {
+      "id": "payment-created-qa",
+      "shipmentId": "shipment-unpaid-qa",
+      "amountPaise": 2500000,
+      "status": "CREATED",
+      "provider": "MOCK",
+      "providerRef": "qa-created-shipment-unpaid-qa",
+      "createdAtUtcMs": 1796817000000,
+      "updatedAtUtcMs": 1796817000000
+    },
+    {
+      "id": "payment-authorized-qa",
+      "shipmentId": "shipment-ready-qa",
+      "amountPaise": 3000000,
+      "status": "AUTHORIZED",
+      "provider": "MOCK",
+      "providerRef": "qa-authorized-shipment-ready-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-booked-qa",
+      "shipmentId": "shipment-booked-qa",
+      "amountPaise": 4000000,
+      "status": "AUTHORIZED",
+      "provider": "MOCK",
+      "providerRef": "qa-authorized-shipment-booked-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-pod-hold-qa",
+      "shipmentId": "shipment-pod-hold-qa",
+      "amountPaise": 3500000,
+      "status": "CAPTURED",
+      "provider": "MOCK",
+      "providerRef": "qa-captured-shipment-pod-hold-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-pod-accepted-qa",
+      "shipmentId": "shipment-pod-accepted-qa",
+      "amountPaise": 3500000,
+      "status": "CAPTURED",
+      "provider": "MOCK",
+      "providerRef": "qa-captured-shipment-pod-accepted-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-delivered-qa",
+      "shipmentId": "shipment-delivered-qa",
+      "amountPaise": 4000000,
+      "status": "CAPTURED",
+      "provider": "MOCK",
+      "providerRef": "qa-captured-shipment-delivered-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-refunded-qa",
+      "shipmentId": "shipment-cancelled-qa",
+      "amountPaise": 3000000,
+      "status": "REFUNDED",
+      "provider": "MOCK",
+      "providerRef": "qa-refunded-shipment-cancelled-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-late-capture-qa",
+      "shipmentId": "shipment-late-capture-qa",
+      "amountPaise": 2500000,
+      "status": "CAPTURED_AFTER_CANCEL",
+      "provider": "MOCK",
+      "providerRef": "qa-captured_after_cancel-shipment-late-capture-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000,
+      "razorpayPaymentId": "qa-payment-before-cancel",
+      "capturedAfterCancelRazorpayPaymentId": "qa-payment-late-capture"
+    },
+    {
+      "id": "payment-load-booked-qa",
+      "shipmentId": "shipment-load-booked-qa",
+      "amountPaise": 3500000,
+      "status": "AUTHORIZED",
+      "provider": "MOCK",
+      "providerRef": "qa-authorized-shipment-load-booked-qa",
+      "createdAtUtcMs": 1796558400000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-failed-qa",
+      "shipmentId": "shipment-payment-failed-qa",
+      "amountPaise": 1000000,
+      "status": "FAILED",
+      "provider": "MOCK",
+      "providerRef": "qa-payment-failed",
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-delivered-paid-qa",
+      "shipmentId": "shipment-delivered-paid-qa",
+      "amountPaise": 2500000,
+      "status": "CAPTURED",
+      "provider": "MOCK",
+      "providerRef": "qa-payment-delivered-paid",
+      "createdAtUtcMs": 1795608000000,
+      "updatedAtUtcMs": 1795867200000
+    },
+    {
+      "id": "payment-full-a-qa",
+      "shipmentId": "shipment-full-a-qa",
+      "amountPaise": 7000000,
+      "status": "AUTHORIZED",
+      "provider": "MOCK",
+      "providerRef": "qa-authorized-shipment-full-a-qa",
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-full-b-qa",
+      "shipmentId": "shipment-full-b-qa",
+      "amountPaise": 5000000,
+      "status": "AUTHORIZED",
+      "provider": "MOCK",
+      "providerRef": "qa-authorized-shipment-full-b-qa",
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-cancel-request-qa",
+      "shipmentId": "shipment-cancel-request-qa",
+      "amountPaise": 3000000,
+      "status": "AUTHORIZED",
+      "provider": "MOCK",
+      "providerRef": "qa-authorized-shipment-cancel-request-qa",
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "id": "payment-hold-released-qa",
+      "shipmentId": "shipment-hold-released-qa",
+      "amountPaise": 1200000,
+      "status": "HOLD_RELEASED",
+      "provider": "MOCK",
+      "providerRef": "qa-hold_released-shipment-hold-released-qa",
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796814000000
+    }
+  ],
+  "ledgerLines": [
+    {
+      "id": "ledger-accrued-qa",
+      "shipmentId": "shipment-delivered-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "grossPaise": 4000000,
+      "commissionPaise": 400000,
+      "netToCarrierPaise": 3600000,
+      "podAtUtcMs": 1796558400000,
+      "firstPayoutEligibleAtUtcMs": 1797163200000,
+      "payoutBatchCutoffUtcMs": 1797422400000,
+      "status": "ACCRUED",
+      "createdAtUtcMs": 1796558400000,
+      "paidAtUtcMs": null
+    },
+    {
+      "id": "ledger-paid-qa",
+      "shipmentId": "shipment-delivered-paid-qa",
+      "carrierId": "org-carrier-solo-qa",
+      "grossPaise": 2500000,
+      "commissionPaise": 250000,
+      "netToCarrierPaise": 2250000,
+      "podAtUtcMs": 1795780800000,
+      "firstPayoutEligibleAtUtcMs": 1796472000000,
+      "payoutBatchCutoffUtcMs": 1796644800000,
+      "status": "PAID",
+      "createdAtUtcMs": 1795867200000,
+      "paidAtUtcMs": 1796644800000
+    }
+  ],
+  "payoutBatches": [
+    {
+      "id": "payout-bookkeeping-paid-qa",
+      "cutoffUtcMs": 1796644800000,
+      "createdAtUtcMs": 1796644800000,
+      "totalNetToCarrierPaise": 2250000,
+      "lineIds": [
+        "ledger-paid-qa"
+      ],
+      "provider": "BOOKKEEPING",
+      "transfers": [
+        {
+          "carrierId": "org-carrier-solo-qa",
+          "netToCarrierPaise": 2250000,
+          "lineIds": [
+            "ledger-paid-qa"
+          ],
+          "status": "BOOKKEEPING_PAID"
+        }
+      ]
+    }
+  ],
+  "integrationConnections": [
+    {
+      "id": "integration-qa-active",
+      "orgId": "org-shipper-north-qa",
+      "displayName": "QA ERP Portal Checkout",
+      "status": "ACTIVE",
+      "paymentPolicy": "portal_checkout",
+      "externalSource": "generic",
+      "createdAtUtcMs": 1795953600000,
+      "updatedAtUtcMs": 1795953600000
+    },
+    {
+      "id": "integration-qa-revoked",
+      "orgId": "org-shipper-south-qa",
+      "displayName": "QA ERP Revoked",
+      "status": "REVOKED",
+      "paymentPolicy": "erp_preauthorized",
+      "externalSource": "generic",
+      "createdAtUtcMs": 1795089600000,
+      "updatedAtUtcMs": 1796385600000
+    }
+  ],
+  "integrationApiKeys": [],
+  "integrationIdempotency": [
+    {
+      "key": "qa-idempotency-retry-1",
+      "orgId": "org-shipper-north-qa",
+      "shipmentId": "shipment-unpaid-qa",
+      "createdAtUtcMs": 1796816100000
+    }
+  ],
+  "integrationEvents": [
+    {
+      "id": "integration-event-qa-failed",
+      "orgId": "org-shipper-north-qa",
+      "shipmentId": "shipment-unpaid-qa",
+      "sequence": 1,
+      "eventType": "load.created",
+      "occurredAtUtcMs": 1796815800000,
+      "createdAtUtcMs": 1796815800000,
+      "payload": {
+        "externalLoadId": "QA-IMPORT-REJECTED",
+        "validation": "QA_VALIDATION_FAILURE"
+      }
+    }
+  ],
+  "integrationWebhookDeliveries": [],
+  "conversations": [
+    {
+      "id": "conversation-booked-qa",
+      "shipmentId": "shipment-booked-qa",
+      "createdAtUtcMs": 1796644800000,
+      "updatedAtUtcMs": 1796814000000
+    }
+  ],
+  "conversationMessages": [
+    {
+      "id": "message-shipper-qa",
+      "conversationId": "conversation-booked-qa",
+      "sequence": 1,
+      "senderUserId": "qa-shipper-admin",
+      "senderOrgId": "org-shipper-north-qa",
+      "body": "QA conversation: confirming pickup window.",
+      "clientRequestId": "qa-msg-shipper-1",
+      "createdAtUtcMs": 1796812200000
+    },
+    {
+      "id": "message-carrier-qa",
+      "conversationId": "conversation-booked-qa",
+      "sequence": 2,
+      "senderUserId": "qa-fleet-dispatcher",
+      "senderOrgId": "org-carrier-fleet-qa",
+      "senderRoleLabel": "Office",
+      "body": "QA conversation: dispatch is assigned.",
+      "clientRequestId": "qa-msg-carrier-1",
+      "createdAtUtcMs": 1796812800000
+    }
+  ],
+  "conversationReadStates": [
+    {
+      "conversationId": "conversation-booked-qa",
+      "userId": "qa-shipper-admin",
+      "orgId": "org-shipper-north-qa",
+      "lastReadSequence": 2,
+      "updatedAtUtcMs": 1796813400000
+    }
+  ],
+  "notifications": [
+    {
+      "id": "notice-booking-qa",
+      "recipientSequence": 1,
+      "eventId": "qa-event-booking",
+      "eventKey": "shipment.carrier_accepted",
+      "recipientUserId": "qa-shipper-admin",
+      "recipientOrgId": "org-shipper-north-qa",
+      "shipmentId": "shipment-booked-qa",
+      "createdAtUtcMs": 1796810400000
+    },
+    {
+      "id": "notice-pod-qa",
+      "recipientSequence": 2,
+      "eventId": "qa-event-pod",
+      "eventKey": "shipment.pod_submitted",
+      "recipientUserId": "qa-fleet-owner",
+      "recipientOrgId": "org-carrier-fleet-qa",
+      "shipmentId": "shipment-pod-hold-qa",
+      "createdAtUtcMs": 1796814000000
+    },
+    {
+      "id": "notice-load-qa",
+      "recipientSequence": 3,
+      "eventId": "qa-event-load",
+      "eventKey": "load_board.posted",
+      "recipientUserId": "qa-fleet-dispatcher",
+      "recipientOrgId": "org-carrier-fleet-qa",
+      "shipmentId": "",
+      "postedLoadId": "load-open-qa",
+      "createdAtUtcMs": 1796814000000
+    },
+    {
+      "id": "notice-delivered-qa",
+      "recipientSequence": 4,
+      "eventId": "qa-event-delivered",
+      "eventKey": "shipment.delivered",
+      "recipientUserId": "qa-shipper-multi",
+      "recipientOrgId": "org-shipper-south-qa",
+      "shipmentId": "shipment-delivered-qa",
+      "createdAtUtcMs": 1796644800000
+    }
+  ],
+  "conversationEscalationGrants": [],
+  "pushDevices": [],
+  "pushIntents": [],
+  "pushDeliveries": [],
+  "postedLoads": [
+    {
+      "id": "load-open-qa",
+      "shipperOrgId": "org-shipper-north-qa",
+      "postedByUserId": "qa-shipper-admin",
+      "from": {
+        "city": "Pune",
+        "lat": 18.5204,
+        "lng": 73.8567
+      },
+      "to": {
+        "city": "Mumbai",
+        "lat": 19.076,
+        "lng": 72.8777
+      },
+      "weightKg": 2500,
+      "earliestPickupDate": "2026-12-15",
+      "latestPickupDate": "2026-12-17",
+      "state": "OPEN",
+      "postedAtUtcMs": 1796814000000,
+      "routes": []
+    },
+    {
+      "id": "load-routed-qa",
+      "shipperOrgId": "org-shipper-north-qa",
+      "postedByUserId": "qa-shipper-admin",
+      "from": {
+        "city": "Mumbai",
+        "lat": 19.076,
+        "lng": 72.8777
+      },
+      "to": {
+        "city": "Pune",
+        "lat": 18.5204,
+        "lng": 73.8567
+      },
+      "weightKg": 3000,
+      "packages": {
+        "kind": "SIZES",
+        "count": 4,
+        "length": 24,
+        "width": 18,
+        "height": 18,
+        "unit": "INCHES"
+      },
+      "earliestPickupDate": "2026-12-15",
+      "latestPickupDate": "2026-12-16",
+      "state": "OPEN",
+      "postedAtUtcMs": 1796810400000,
+      "routes": [
+        {
+          "tripId": "trip-load-route-qa",
+          "carrierOrgId": "org-carrier-fleet-qa",
+          "madeAtUtcMs": 1796814000000
+        }
+      ]
+    },
+    {
+      "id": "load-booked-qa",
+      "shipperOrgId": "org-shipper-south-qa",
+      "postedByUserId": "qa-shipper-multi",
+      "from": {
+        "city": "Bengaluru",
+        "lat": 12.9716,
+        "lng": 77.5946
+      },
+      "to": {
+        "city": "Mysuru",
+        "lat": 12.2958,
+        "lng": 76.6394
+      },
+      "weightKg": 3500,
+      "packages": {
+        "kind": "TOTAL_VOLUME",
+        "volume": 110,
+        "unit": "CUBIC_FEET"
+      },
+      "earliestPickupDate": "2026-12-16",
+      "latestPickupDate": "2026-12-18",
+      "state": "BOOKED",
+      "postedAtUtcMs": 1796472000000,
+      "closedAtUtcMs": 1796558400000,
+      "routes": [
+        {
+          "tripId": "trip-load-booked-qa",
+          "carrierOrgId": "org-carrier-solo-qa",
+          "madeAtUtcMs": 1796558400000
+        }
+      ],
+      "booking": {
+        "shipmentId": "shipment-load-booked-qa",
+        "bookedAtUtcMs": 1796558400000
+      }
+    },
+    {
+      "id": "load-withdrawn-qa",
+      "shipperOrgId": "org-shipper-south-qa",
+      "postedByUserId": "qa-shipper-multi",
+      "from": {
+        "city": "Jaipur",
+        "lat": 26.9124,
+        "lng": 75.7873
+      },
+      "to": {
+        "city": "Delhi",
+        "lat": 28.6139,
+        "lng": 77.209
+      },
+      "weightKg": 1200,
+      "earliestPickupDate": "2026-12-18",
+      "latestPickupDate": "2026-12-19",
+      "state": "WITHDRAWN",
+      "postedAtUtcMs": 1796299200000,
+      "closedAtUtcMs": 1796385600000,
+      "routes": []
+    },
+    {
+      "id": "load-expired-qa",
+      "shipperOrgId": "org-shipper-north-qa",
+      "postedByUserId": "qa-shipper-admin",
+      "from": {
+        "city": "Chennai",
+        "lat": 13.0827,
+        "lng": 80.2707
+      },
+      "to": {
+        "city": "Hyderabad",
+        "lat": 17.385,
+        "lng": 78.4867
+      },
+      "weightKg": 1800,
+      "earliestPickupDate": "2026-11-25",
+      "latestPickupDate": "2026-11-26",
+      "state": "EXPIRED",
+      "postedAtUtcMs": 1795089600000,
+      "closedAtUtcMs": 1795780800000,
+      "routes": []
+    },
+    {
+      "id": "load-volume-qa",
+      "shipperOrgId": "org-shipper-south-qa",
+      "postedByUserId": "qa-shipper-multi",
+      "from": {
+        "city": "Kochi",
+        "lat": 9.9312,
+        "lng": 76.2673
+      },
+      "to": {
+        "city": "Coimbatore",
+        "lat": 11.0168,
+        "lng": 76.9558
+      },
+      "weightKg": 5000,
+      "packages": {
+        "kind": "SIZES",
+        "count": 2,
+        "length": 120,
+        "width": 80,
+        "height": 75,
+        "unit": "CENTIMETRES"
+      },
+      "earliestPickupDate": "2026-12-18",
+      "latestPickupDate": "2026-12-20",
+      "state": "OPEN",
+      "postedAtUtcMs": 1796815800000,
+      "routes": []
+    }
+  ],
+  "loadAlertSettings": [
+    {
+      "userId": "qa-fleet-owner",
+      "loadAlertsOn": true,
+      "updatedAtUtcMs": 1796814000000
+    },
+    {
+      "userId": "qa-fleet-dispatcher",
+      "loadAlertsOn": false,
+      "updatedAtUtcMs": 1796814000000
+    }
+  ],
+  "seedTimestampUtcMs": 1796817600000
+}

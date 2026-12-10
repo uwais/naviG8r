@@ -53,10 +53,6 @@ projects:
                 fromRegistryCreds:
                   name: ghcr-navig8r
             healthCheckPath: /health
-            disk:
-              name: navig8r-data-alpha
-              mountPath: /data
-              sizeGB: 1
             envVars:
               - key: NODE_ENV
                 value: alpha
@@ -64,8 +60,9 @@ projects:
                 value: navig8r-beta
               - key: OTP_DEBUG
                 value: "1"
+              # Intentionally no disk: alpha's bundled JSON is the live, ephemeral QA store.
               - key: DATA_FILE
-                value: /data/store.json
+                value: ./data/store-alpha.json
               - key: PAYMENT_PROVIDER
                 value: MOCK
               - key: PAYOUTS_MODE
@@ -148,10 +145,6 @@ projects:
                 fromRegistryCreds:
                   name: ghcr-navig8r
             healthCheckPath: /health
-            disk:
-              name: navig8r-data-beta
-              mountPath: /data
-              sizeGB: 1
             envVars:
               - key: NODE_ENV
                 value: beta
@@ -159,8 +152,9 @@ projects:
                 value: navig8r-beta
               - key: OTP_DEBUG
                 value: "0"
+              # Intentionally no disk: beta's bundled JSON is the live, ephemeral QA store.
               - key: DATA_FILE
-                value: /data/store.json
+                value: ./data/store-beta.json
               - key: PAYMENT_PROVIDER
                 value: RAZORPAY
               - key: PAYOUTS_MODE
