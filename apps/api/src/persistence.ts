@@ -329,6 +329,48 @@ export function loadStoreFromDisk(dataFilePath: string): Store {
   }
 }
 
+/** Rebase a bundled live seed once per fresh container, so its time-sensitive QA states remain useful. */
+export function rebaseSeedStoreFileIfNeeded(
+  dataFilePath: string,
+  environment = process.env.NODE_ENV,
+): boolean {
+  if (environment !== "alpha" && environment !== "beta") return false;
+  if (!fs.existsSync(dataFilePath)) return false;
+  const seed = JSON.parse(fs.readFileSync(dataFilePath, "utf8"));
+  const authoredAt = Number(seed?.seedTimestampUtcMs);
+  if (!Number.isFinite(authoredAt)) return false;
+
+  const offsetMs = Date.now() - authoredAt;
+  const offsetDays = Math.round(offsetMs / 86_400_000);
+  const shift = (value: unknown, key: string): unknown => {
+    if (typeof value === "number" && (key.endsWith("UtcMs") || key === "timestamp")) return value + offsetMs;
+    if (typeof value === "string" && ["windowStart", "windowEnd"].includes(key)) {
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed) ? new Date(parsed + offsetMs).toISOString() : value;
+    }
+    if (typeof value === "string" && ["earliestPickupDate", "latestPickupDate", "billDate"].includes(key)) {
+      const parsed = Date.parse(`${value}T00:00:00.000Z`);
+      return Number.isFinite(parsed) ? new Date(parsed + offsetDays * 86_400_000).toISOString().slice(0, 10) : value;
+    }
+    if (Array.isArray(value)) return value.map((item) => shift(item, ""));
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+        .filter(([childKey]) => childKey !== "seedTimestampUtcMs")
+        .map(([childKey, child]) => [childKey, shift(child, childKey)]));
+    }
+    return value;
+  };
+  const rebased = shift(seed, "");
+  const tempPath = `${dataFilePath}.seed-${process.pid}-${Date.now()}-${Math.random()}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(rebased, null, 2), { encoding: "utf8", flag: "wx" });
+  try {
+    fs.renameSync(tempPath, dataFilePath);
+  } finally {
+    fs.rmSync(tempPath, { force: true });
+  }
+  return true;
+}
+
 export function saveStoreToDisk(dataFilePath: string, store: Store): void {
   const dir = path.dirname(dataFilePath);
   fs.mkdirSync(dir, { recursive: true });
