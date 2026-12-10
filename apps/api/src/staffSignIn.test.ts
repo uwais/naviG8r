@@ -125,6 +125,7 @@ test("only the named test and pre-release settings allow the old code sign-in", 
 async function staffPageWithFirebase(
   signInWithPhoneNumber: (auth: unknown, phone: string) => Promise<unknown>,
   typed: { phone?: string; country?: string } = {},
+  exchange: (path: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }> = async () => ({ ok: false, json: async () => ({}) }),
 ) {
   const elements = new Map<string, any>();
   const element = (id: string) => ({
@@ -149,13 +150,14 @@ async function staffPageWithFirebase(
     { country: "country", phone: "phone", send: "send", code: "code", verify: "verify" },
   ).replace(/^import .* from "https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+";$/gm, "");
   const AsyncFunction = (async () => {}).constructor as new (...args: string[]) => (...values: unknown[]) => Promise<void>;
-  await new AsyncFunction("initializeApp", "initializeAuth", "inMemoryPersistence", "RecaptchaVerifier", "signInWithPhoneNumber", "document", script)(
-    () => ({}), () => ({}), {}, RecaptchaVerifier, signInWithPhoneNumber, document,
+  await new AsyncFunction("initializeApp", "initializeAuth", "inMemoryPersistence", "RecaptchaVerifier", "signInWithPhoneNumber", "document", "fetch", script)(
+    () => ({}), () => ({ signOut: async () => {} }), {}, RecaptchaVerifier, signInWithPhoneNumber, document, exchange,
   );
   elements.get("phone").value = typed.phone ?? "9876543210";
   elements.get("country").value = typed.country ?? "+91";
   return {
     sendCode: () => elements.get("send").handlers.click({ preventDefault() {} }),
+    verifyCode: () => elements.get("verify").handlers.click({ preventDefault() {} }),
     message: () => elements.get("staff-sign-in-message").textContent,
   };
 }
@@ -177,6 +179,19 @@ test("a staff page whose address Firebase does not allow says phone sign-in is n
   const page = await staffPageWithFirebase(async () => { throw { code: "auth/unauthorized-domain" }; });
   await page.sendCode();
   assert.equal(page.message(), "Phone sign-in is not set up for this site. Ask a teammate with ADMIN.");
+});
+
+test("with Firebase, a number with no NaviG8r account in the chosen country says to check the country", async () => {
+  const exchanged: string[] = [];
+  const page = await staffPageWithFirebase(
+    async () => ({ confirm: async () => ({ user: { getIdToken: async () => "synthetic-id-token" } }) }),
+    { country: "+1", phone: "8000000007" },
+    async path => { exchanged.push(path); return { ok: false, json: async () => ({ error: "user_not_found" }) }; },
+  );
+  await page.sendCode();
+  await page.verifyCode();
+  assert.deepEqual(exchanged, ["/v1/auth/firebase/exchange"]);
+  assert.equal(page.message(), "No NaviG8r account uses this number in United States. Check the country you chose.");
 });
 
 test("with Firebase, the staff page sends the number in the chosen country", async () => {
@@ -273,13 +288,13 @@ function serverCodeStaffPage(html: string) {
 }
 
 const serverCodePages = [
-  { name: "/ops, /admin, /workflow and the V2 pages", html: () => opsPortalHtml({ signIn: { kind: "server-code" } }),
+  { name: "/ops, /workflow and the V2 pages", html: () => opsPortalHtml({ signIn: { kind: "server-code" } }),
     send: (page: ReturnType<typeof serverCodeStaffPage>) => page.byId("start").onclick(),
     verify: (page: ReturnType<typeof serverCodeStaffPage>) => page.byId("verify").onclick() },
   { name: "the V1 pages", html: () => adminDashboardV1Html(false, { kind: "server-code" }),
     send: (page: ReturnType<typeof serverCodeStaffPage>) => page.byId("send-code").onsubmit({ preventDefault() {} }),
     verify: (page: ReturnType<typeof serverCodeStaffPage>) => page.byId("verify-code").onsubmit({ preventDefault() {} }) },
-  { name: "/ops/beta", html: () => opsConsoleBetaHtml({ kind: "server-code" }),
+  { name: "/ops/beta and /admin", html: () => opsConsoleBetaHtml({ kind: "server-code" }),
     send: (page: ReturnType<typeof serverCodeStaffPage>) => page.byId("start").onclick(),
     verify: (page: ReturnType<typeof serverCodeStaffPage>) => page.byId("verify").onclick() },
 ];

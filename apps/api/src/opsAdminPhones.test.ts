@@ -53,13 +53,14 @@ async function startApp(t: TestContext, opsAdminPhones: string | undefined, data
       if (value === undefined) delete process.env[name]; else process.env[name] = value;
     }
   });
-  async function request(path: string, method: string, body?: unknown, token?: string, organizationId?: string) {
+  async function request(path: string, method: string, body?: unknown, token?: string, organizationId?: string, headers: Record<string, string> = {}) {
     const response = await fetch(base + path, {
       method,
       headers: {
         "content-type": "application/json",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(organizationId ? { "x-organization-id": organizationId } : {}),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -223,10 +224,10 @@ test("an admin revoked on the admin page stays revoked while the number is still
   await app.register(US_PHONE, "+1");
   const revokedUserId = await app.register(US_PHONE_TWO, "+1");
   const keeper = await app.otpSignIn(US_PHONE, "+1");
-  const added = await app.request("/v1/ops-admins", "POST", { phone: US_PHONE_TWO, countryCode: "+1" }, keeper.accessToken);
+  const added = await app.request("/v1/ops-admins", "POST", { phone: US_PHONE_TWO, countryCode: "+1" }, keeper.accessToken, undefined, { "x-reason-code": "NEW_STAFF" });
   assert.equal(added.status, 201);
 
-  const revoke = await app.request(`/v1/ops-admins/${US_PHONE_TWO}?countryCode=%2B1`, "DELETE", undefined, keeper.accessToken);
+  const revoke = await app.request(`/v1/ops-admins/${US_PHONE_TWO}?countryCode=%2B1`, "DELETE", undefined, keeper.accessToken, undefined, { "x-reason-code": "STAFF_LEFT" });
   assert.equal(revoke.status, 200);
   assert.equal(platformRecord(app.store, revokedUserId).membership, undefined);
   const auditsAfterRevoke = platformRecord(app.store, revokedUserId).audits.length;

@@ -1,8 +1,8 @@
 // One file over 800 lines on purpose: it is the route table, one ordered chain of matches, and splitting it would hide that order.
-import { dashboardList, onboardCarrier, setInternalAccess } from "./dashboard.ts";
+import { dashboardList, onboardCarrier, reason as requireReasonCode, setInternalAccess } from "./dashboard.ts";
 import { adminDashboardV1Html } from "./adminDashboardV1.ts";
 import { opsPortalHtml } from "./opsPortal.ts";
-import { staffRoutes } from "./platformStaff.ts";
+import { StaffWriteRateLimited, staffRoutes, staffWriteLimit } from "./platformStaff.ts";
 import { opsConsoleBetaContentSecurityPolicy, opsConsoleBetaHtml } from "./opsConsoleBeta.ts";
 import { staffSignInFromEnv } from "./staffSignIn.ts";
 import { assertAdminRemains, authorizationContext, AuthorizationError, resolvePrincipal, principalFor, requirePermission, acceptPod, recordAudit, compatibleRole, legacyRoles, ROLES } from "./rbac.ts";
@@ -511,7 +511,8 @@ export async function createApp(options: {
   }
 
   const pushRateLimiter = new FixedWindowRateLimiter();
-  const staffRoute = staffRoutes();
+  const consumeStaffWrite = staffWriteLimit();
+  const staffRoute = staffRoutes(consumeStaffWrite);
   const loadBoardRateLimiter = new FixedWindowRateLimiter();
   const signUpRateLimiters = { byAddress: new FixedWindowRateLimiter(10_000), byPhone: new FixedWindowRateLimiter(10_000) };
   const firebaseExchangeIpLimit = positiveIntegerEnv("FIREBASE_EXCHANGE_IP_LIMIT", 30);
@@ -616,10 +617,11 @@ export async function createApp(options: {
         const out = onboardCarrier(store, await readJson(req)); await persist(); return json(res, out.created ? 201 : 200, out);
       }
       if (method === "POST" && url.pathname === "/v1/ops/dashboard-access") {
-        const out = setInternalAccess(store, await readJson(req)); await persist(); return json(res, 200, out);
+        requirePermission(store, "user.role_manage");
+        const out = setInternalAccess(store, await readJson(req), consumeStaffWrite); await persist(); return json(res, 200, out);
       }
       const staffReply = await staffRoute(store, method, url.pathname, () => readJson(req));
-      if (staffReply) { if (staffReply.retryAfterSeconds) res.setHeader("retry-after", String(staffReply.retryAfterSeconds)); else if (method !== "GET") await persist(); return json(res, staffReply.status, staffReply.body); }
+      if (staffReply) { if (method !== "GET") await persist(); return json(res, staffReply.status, staffReply.body); }
 
       if (method === "GET" && url.pathname === "/health") {
         return json(res, 200, {
@@ -805,9 +807,12 @@ export async function createApp(options: {
         const m = store.memberships.get(key), org = store.organizations.get(String(body?.orgId));
         if (!m || !org || m.inactiveAtUtcMs != null || org.inactiveAtUtcMs != null) throw new AuthorizationError("not_found", 404);
         if (!Array.isArray(body.roles) || body.roles.some((r: string) => !ROLES.includes(r as never) || !compatibleRole(r, org))) throw new AuthorizationError("invalid_role", 400);
+        if (org.kind === "PLATFORM") requireReasonCode();
         const before = store.membershipRoles.get(key) ?? legacyRoles(m, org);
         const roles = [...new Set<string>(body.roles)] as import("./rbac.ts").Role[];
         assertAdminRemains(store, m.userId, org.id, roles);
+        // Counted only once the change is known to be valid, so refused requests use up none of the shared writes.
+        if (org.kind === "PLATFORM") consumeStaffWrite();
         store.membershipRoles.set(key, roles);
         for (const role of before.filter(r => !roles.includes(r))) recordAudit(store, "ROLE_REMOVED", "membership", key, role, "REMOVED");
         for (const role of roles.filter(r => !before.includes(r))) recordAudit(store, "ROLE_ASSIGNED", "membership", key, "ABSENT", role);
@@ -899,11 +904,12 @@ export async function createApp(options: {
         const userId = requireBearerUserId(req, res, store);
         if (!userId) return;
         requirePermission(store, "user.role_manage");
+        requireReasonCode();
         const body = await readJson(req);
         const entry = grantOpsAdmin(store, {
           phone: String(body?.phone ?? ""),
           countryCode: body?.countryCode == null ? undefined : String(body.countryCode),
-        });
+        }, consumeStaffWrite);
         await persist();
         return json(res, 201, { opsAdmin: entry });
       }
@@ -912,12 +918,13 @@ export async function createApp(options: {
         const userId = requireBearerUserId(req, res, store);
         if (!userId) return;
         requirePermission(store, "user.role_manage");
+        requireReasonCode();
         const phone = decodeURIComponent(url.pathname.split("/")[3] ?? "");
         const out = revokeOpsAdmin(store, {
           phone,
           countryCode: url.searchParams.get("countryCode") ?? undefined,
           actingUserId: userId,
-        });
+        }, consumeStaffWrite);
         await persist();
         return json(res, 200, out);
       }
@@ -1412,7 +1419,6 @@ export async function createApp(options: {
         return json(res, 200, { users });
       }
 
-      if (method === "GET" && url.pathname === "/admin") return html(res, 200, opsPortalHtml({ signIn: staffSignIn }));
       if (method === "GET" && url.pathname === "/workflow") return html(res, 200, opsPortalHtml({ workflowOnly: true, signIn: staffSignIn }));
 
       if (method === "POST" && url.pathname === "/carriers") {
@@ -1682,7 +1688,8 @@ export async function createApp(options: {
         return json(res, 200, out);
       }
 
-      if (method === "GET" && url.pathname === "/ops/beta") {
+      // /admin is the staff home: the redesigned page, with its staff card. The older pages stay at their /v1 and /v2 paths.
+      if (method === "GET" && (url.pathname === "/ops/beta" || url.pathname === "/admin")) {
         // This page can release payments and change roles: no other site may frame it, and only its own code runs.
         res.setHeader("content-security-policy", opsConsoleBetaContentSecurityPolicy(staffSignIn));
         res.setHeader("x-frame-options", "DENY");
@@ -1742,6 +1749,7 @@ export async function createApp(options: {
         res.setHeader("retry-after", String(Math.max(1, Math.ceil(e.retryAfterMs / 1000))));
         return json(res, 429, { error: "otp_rate_limited", retryAfterMs: e.retryAfterMs });
       }
+      if (e instanceof StaffWriteRateLimited) res.setHeader("retry-after", String(e.retryAfterSeconds));
       if (e instanceof AuthorizationError) return json(res, e.status, { error: e.message });
       if (e instanceof CommunicationError) {
         if (e.retryAfterMs != null) res.setHeader("retry-after", String(Math.max(1, Math.ceil(e.retryAfterMs / 1000))));

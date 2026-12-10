@@ -8,7 +8,7 @@ The output wanted is in section 9.
 
 ## 1. Surface
 
-The internal operations web console at `/ops` (and `/admin`, the same page). One page today, served by the
+The internal operations web console at `/ops` (`/admin` now serves the redesigned page). One page today, served by the
 API server, used in a laptop browser. It is where the team approves carriers, watches payments waiting for
 release, accepts proof of delivery and manages who can do what.
 

@@ -106,7 +106,6 @@ const firebaseWords = {
   'auth/unauthorized-domain': 'Phone sign-in is not set up for this site. Ask a teammate with ADMIN.',
 };
 const exchangeWords = {
-  user_not_found: 'This phone number has no NaviG8r account.',
   account_inactive: 'This account is turned off.',
   firebase_identity_conflict: 'This phone number cannot sign in here. Ask a teammate with ADMIN.',
   firebase_exchange_rate_limited: 'Too many tries. Wait a few minutes and try again.',
@@ -150,6 +149,8 @@ field('verify').addEventListener('click', async event => {
     await auth.signOut();
     const response = await fetch('/v1/auth/firebase/exchange', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) });
     const out = await response.json().catch(() => ({}));
+    // Names only the country chosen, never one where the number does have an account: anyone can reach this page.
+    if (out.error === 'user_not_found') return say('No NaviG8r account uses this number in ' + staffCountryNames[field('country').value] + '. Check the country you chose.');
     if (!response.ok || typeof out.accessToken !== 'string') return say(exchangeWords[out.error] || 'Could not sign in. Try again.');
     confirmation = null;
     say('');

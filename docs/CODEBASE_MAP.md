@@ -1,7 +1,8 @@
 # Codebase map
 
 This branch had no map. The full map lives on the `docs/codebase-documentation` branch, not yet merged; when the two
-meet, fold these sections into it. Until then this file covers only what the Load Board added or changed.
+meet, fold these sections into it. Until then this file covers only what the Load Board and the changes after it
+added or changed.
 
 **What gets written down here:** any new folder, any new file a change recipe needs, and any trap that cost time.
 
@@ -64,6 +65,30 @@ the Trips tab. `test/office_tabs_test.dart` covers the tabs and both buttons.
 Used by Search by route (`shipper/find_a_lane.dart`), Book this trip (`shipper/book_a_lane.dart`), Add trip
 (`DriverPublishTripScreen` in `driver_flow.dart`) and the older publish screen in `main.dart`.
 
+### The staff home: `/admin` (28 Nov 2026)
+
+`/admin` serves the redesigned page (`opsConsoleBeta.ts`), the same page and security headers as `/ops/beta`. The
+older pages stay at `/admin/v1`, `/ops/v1`, `/admin/v2`, `/ops/v2` and `/ops` until they retire.
+
+| File | What it does |
+|---|---|
+| `apps/api/src/opsConsoleBetaStaff.ts` | The "NaviG8r staff" card: Add staff first, with its own reason list, then the staff list, where each row saves on its own and is redrawn from the server's reply |
+| `apps/api/src/opsConsoleBetaTabs.ts` | The Work and Staff tabs: the tab bar, which tab a role sees, arrow keys, and the `#work` / `#staff` address |
+| `apps/api/src/platformStaff.ts` | The staff routes (`GET|POST /v1/ops/staff`, `PUT /v1/ops/staff/:userId`) and `staffWriteLimit`, the one write limit every route that changes platform roles shares |
+
+The page has two tabs (owner, 2 Dec 2026): Work, the work cards, and Staff, the staff card alone (`showTabs` in
+`opsConsoleBetaTabs.ts`). Switching loads nothing, and the address keeps the tab (`#work`, `#staff`) for a reload. Staff
+shows only with `user.role_manage` (ADMIN); with one tab left there is no tab bar. A card the role cannot act on is
+not shown: the carrier cards need `kyc.verify`, the e-way bill cards `eway_bill.check` (both OPS). Payments, trip cancel
+requests and the Load Board stay for every staff role. Hiding is display only: the server still checks every request.
+
+Someone with no platform organization (a shipper, a carrier) is told after the code, never before it, so the page
+does not reveal who is staff. They stay on the sign-in screen with "Invalid number." and Use another number, their
+session is dropped, and nothing else loads (`showNotStaff` in `opsConsoleBeta.ts`). The older role routes (`/v1/roles` on the platform organization,
+`/v1/ops/dashboard-access`, `/v1/ops-admins`) need a reason and count toward the same limit
+(counted only once a change passes its checks, so a refused one uses up nothing). The V2 page's Membership roles form (`opsPortal.ts`) sends the
+reason typed in its staff section, so its Save handler lives in that page's staff script.
+
 ### A trip fits the company's trucks (3 Dec 2026)
 
 | File | What it does |
@@ -116,7 +141,15 @@ pass it with `MapPlace.start` and `MapPlace.end` to the two `LocationEndpointEdi
 on both, then add a `TwoPlaceMap` after them with the same pins and the two points. You should see no map until a place
 is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 
+**To add a reason to the staff card:** add its code and words to `staffReasons` in `opsConsoleBetaStaff.ts` (the code
+in capitals, numbers and underscores, as `recordAudit` expects). You should see it in Add staff and in every row's
+reason list, and the option list tests in `opsStaffCard.test.ts` fail until you add it there too.
+
 ## Gotchas learned the hard way
+
+- **The fake page in `apps/api/test/fakePage.ts` does not read markup.** Ids from a page's HTML become empty stand-ins,
+  and properties given through `element(tag, { value })` are only attributes there. Set `value` and `checked` as
+  properties, as the staff card does, or a page test reads empty values that the browser would not.
 
 - **A place box a list has dropped cannot take the map's moves.** The map hands a tap to the box of the chosen place; if
   the list has disposed that box, the tap does nothing. Every screen with the one map sets `staysAliveOffScreen`.

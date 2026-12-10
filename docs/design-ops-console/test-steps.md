@@ -46,9 +46,7 @@ To switch person: click **Sign out**, or use a new private window.
 
 ## B. Finance (8000000006)
 
-8. **Right:**
-   - The carriers card says "Only OPS can review carriers. You hold FINANCE."
-   - The ID form is greyed out and says the same.
+8. **Right:** no Work and Staff tabs, and no carriers card or ID form.
 9. In the payments table, row **load-a-hold** has a grey button and "Hold ends …".
 10. In row **load-a-expired**, click **Release payment…**.
     **Right:** a box shows Shipper paid ₹50, NaviG8r commission − ₹5, Credited to the ledger balance ₹45. It says the credit
@@ -60,16 +58,18 @@ To switch person: click **Sign out**, or use a new private window.
 
 ## C. Admin (8000000007)
 
-13. In **Team access**, check that no role is ticked. Type `user-ops` and `platform`, then click **Save roles**.
-    **Right:** "Not saved yet. Tick at least one role."
+13. Click the **Staff** tab, leave Add staff empty and click **Add staff**.
+    **Right:** a red line beside each empty field (under it in a narrow window), and the cursor in Name. Nothing is added.
 
-## D. Someone without an operator role (8000000004)
+## D. Someone who is not NaviG8r staff (8000000004)
 
-14. **Right:** "You're signed in, but you don't have an operator role for Synthetic Carrier B." No lists are shown.
+14. **Right:** you stay on the sign-in screen, which says "Invalid number." with a **Use another
+    number** button. No lists, tabs or Sign out are shown.
 
 ## E. Today's pages are untouched
 
-15. Open **http://127.0.0.1:3145/ops** and **http://127.0.0.1:3145/ops/v1**.
+15. Open **http://127.0.0.1:3145/ops** and sign in as Operations (8000000005). D signed you out, so it asks.
+    Then open **http://127.0.0.1:3145/ops/v1** in the same tab.
     **Right:** today's compact page and the full dashboard, working as before.
 
 ## F. E-way bills (Operations 8000000005, then Finance 8000000006)
@@ -100,7 +100,7 @@ The test server must have e-way bill examples loaded. If the two cards below are
     is needed" lists each shipment with its reason, in plain words.
     **Wrong:** a reason shown in capitals with underscores.
 22. Sign out and sign in as Finance (8000000006).
-    **Right:** both cards say "Only OPS can check e-way bills. You hold FINANCE." and show no bills.
+    **Right:** neither e-way bill card is shown.
 
 ## Stop it
 

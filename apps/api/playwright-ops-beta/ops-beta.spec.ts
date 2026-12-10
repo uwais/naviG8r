@@ -3,14 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 // Accounts and data come from scripts/rbac-manual.mjs. It runs with OTP_DEBUG on, so Send code fills in the code.
 const phones = { ops: "8000000005", finance: "8000000006", admin: "8000000007", carrierOwner: "8000000004" };
 
-async function signIn(page: Page, phone: string): Promise<void> {
+async function signIn(page: Page, phone: string, landed = "Signed in as"): Promise<void> {
   await page.goto("/ops/beta");
-  await page.getByLabel("Phone").fill(phone);
+  await page.locator("#signin").getByLabel("Phone").fill(phone);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByLabel("Verification code")).toHaveValue(/^\d{6}$/);
   await expect(page.locator("#start")).toBeDisabled();
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("Signed in as")).toBeVisible();
+  await expect(page.getByText(landed)).toBeVisible();
 }
 
 test("a signed-out visitor sees only sign-in, and today's page still loads", async ({ page }) => {
@@ -19,18 +19,18 @@ test("a signed-out visitor sees only sign-in, and today's page still loads", asy
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.locator("#workspace")).toBeHidden();
 
-  await page.getByLabel("Phone").fill("8000009999");
+  await page.locator("#signin").getByLabel("Phone").fill("8000009999");
   await page.getByRole("button", { name: "Send code" }).click();
-  await expect(page.locator("#signinResult")).toHaveText("Couldn't send the code: no account uses that phone number.");
+  await expect(page.locator("#signinResult")).toHaveText("No NaviG8r account uses this number in India. Check the country you chose.");
   await expect(page.getByRole("button", { name: "Send code" })).toBeEnabled();
 
   // Changing the number while a code reply is still on its way must drop that reply.
   let answerStart = (): void => {};
   const startHeld = new Promise<void>(resolve => { answerStart = resolve; });
   await page.route("**/v1/auth/otp/start", async route => { await startHeld; await route.continue(); });
-  await page.getByLabel("Phone").fill(phones.admin);
+  await page.locator("#signin").getByLabel("Phone").fill(phones.admin);
   await page.getByRole("button", { name: "Send code" }).click();
-  await page.getByLabel("Phone").fill(phones.finance);
+  await page.locator("#signin").getByLabel("Phone").fill(phones.finance);
   const staleReply = page.waitForResponse(response => response.url().includes("/v1/auth/otp/start"));
   answerStart();
   await staleReply;
@@ -104,12 +104,11 @@ test("review by ID: nothing chosen, and the reason list follows the decision", a
   await expect(form.getByRole("button", { name: "Record review" })).toBeEnabled();
 });
 
-test("FINANCE: carrier review is off; release shows the ledger credit, Cancel and Esc close it, Release records it in the row", async ({ page }) => {
+test("FINANCE: no carrier cards and no tabs; release shows the ledger credit, Cancel and Esc close it, Release records it in the row", async ({ page }) => {
   await signIn(page, phones.finance);
-  await expect(page.locator("#carriers").getByText("Only OPS can review carriers. You hold FINANCE.")).toBeVisible();
-  await expect(page.locator("#byIdForm").getByText("Only OPS can review carriers. You hold FINANCE.")).toBeVisible();
-  await expect(page.locator("#byIdForm").getByRole("button", { name: "Record review" })).toBeDisabled();
-  await expect(page.locator("#byIdForm").getByLabel("Carrier ID")).toBeDisabled();
+  await expect(page.locator("#carriers")).toBeHidden();
+  await expect(page.locator("#byId")).toBeHidden();
+  await expect(page.getByRole("tablist")).toBeHidden();
 
   await expect(page.getByRole("columnheader", { name: "Ledger credit" })).toBeVisible();
   const held = page.getByRole("row", { name: /load-a-hold/ });
@@ -170,20 +169,35 @@ test("FINANCE: carrier review is off; release shows the ledger credit, Cancel an
   await expect(ready.locator(".tag")).toHaveText("Payment released");
 });
 
-test("ADMIN gets the role form with nothing ticked and must pick a role", async ({ page }) => {
+test("ADMIN: Add staff with nothing filled in says what is missing beside each field and focuses the first", async ({ page }) => {
   await signIn(page, phones.admin);
-  const team = page.locator("#team");
-  for (const role of ["OPS", "FINANCE", "ADMIN", "SHIPPER", "CARRIER"]) await expect(team.getByRole("checkbox", { name: role })).not.toBeChecked();
-  await team.getByLabel("User ID").fill("user-ops");
-  await team.getByLabel("Organization ID").fill("platform");
-  await team.getByRole("button", { name: "Save roles" }).click();
-  await expect(team.getByRole("alert")).toHaveText("Not saved yet. Tick at least one role.");
+  await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Staff" }).click();
+  await expect(page).toHaveURL(/#staff$/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Staff" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Staff" }).press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Work" })).toBeFocused();
+  await expect(page.locator("#addStaffForm")).toBeHidden();
+  await page.getByRole("tab", { name: "Staff" }).click();
+  const form = page.locator("#addStaffForm");
+  for (const role of ["Operations", "Finance"]) await expect(form.getByRole("checkbox", { name: role })).not.toBeChecked();
+  await expect(form.getByLabel("Reason")).toHaveValue("");
+  await form.getByRole("button", { name: "Add staff" }).click();
+  await expect(page.locator("#addStaffNameError")).toHaveText("Enter the person's name.");
+  await expect(page.locator("#addStaffPhoneError")).toHaveText("Enter their phone number.");
+  await expect(page.locator("#addStaffRolesError")).toHaveText("Tick at least one role.");
+  await expect(page.locator("#addStaffReasonError")).toHaveText("Choose a reason.");
+  await expect(page.locator("#addStaffName")).toBeFocused();
 });
 
-test("someone without an operator role is told who to ask", async ({ page }) => {
-  await signIn(page, phones.carrierOwner);
-  await expect(page.getByText("You're signed in, but you don't have an operator role for Synthetic Carrier B.")).toBeVisible();
-  await expect(page.locator("#sections")).toBeHidden();
+test("someone who is not NaviG8r staff stays on the sign-in screen, is told so, and can use another number", async ({ page }) => {
+  await signIn(page, phones.carrierOwner, "Invalid number.");
+  await expect(page.locator("#workspace")).toBeHidden();
+  await expect(page.locator("#account")).toBeHidden();
+  await page.getByRole("button", { name: "Use another number" }).click();
+  await expect(page.locator("#signin").getByLabel("Phone")).toBeFocused();
+  await expect(page.locator("#signin").getByLabel("Phone")).toHaveValue("");
 });
 
 // Not run when written: these need the e-way bill rows that scripts/rbac-manual.mjs seeds (at least one bill to check).
@@ -226,9 +240,9 @@ test("OPS: e-way bill cards copy the four details, link out safely, and record a
   for (const words of await page.locator(".tag").allTextContents()) expect(words).not.toContain("_");
 });
 
-test("FINANCE: both e-way bill cards say only OPS can check them", async ({ page }) => {
+test("FINANCE: neither e-way bill card is shown", async ({ page }) => {
   await signIn(page, phones.finance);
-  await expect(page.locator("#ewayBills").getByText("Only OPS can check e-way bills. You hold FINANCE.")).toBeVisible();
-  await expect(page.locator("#ewayMissing").getByText("Only OPS can check e-way bills. You hold FINANCE.")).toBeVisible();
+  await expect(page.locator("#ewayBills")).toBeHidden();
+  await expect(page.locator("#ewayMissing")).toBeHidden();
   await expect(page.locator("#jumpEwayBills")).toBeHidden();
 });

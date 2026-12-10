@@ -16,6 +16,7 @@ import {
 } from "./rbac.ts";
 import { serializeResponse } from "./rbacResponses.ts";
 import { payoutsMode } from "./razorpayPayouts.ts";
+import { hasCustomerMembership } from "./services.ts";
 
 const select = (row: object, fields: string[]) =>
   Object.fromEntries(
@@ -306,6 +307,7 @@ export function onboardCarrier(
 export function setInternalAccess(
   store: Store,
   input: { userId?: unknown; roles?: unknown },
+  consumeStaffWrite: () => void,
 ) {
   const p = requirePermission(store, "user.role_manage");
   reason();
@@ -323,7 +325,11 @@ export function setInternalAccess(
     membership = store.memberships.get(key);
   if (membership && !isActiveEntity(membership))
     throw new AuthorizationError("membership_inactive", 409);
+  if (!membership && hasCustomerMembership(store, userId))
+    throw new AuthorizationError("staff_number_has_customer_account", 409);
   assertAdminRemains(store, userId, org.id, roles);
+  // Counted only once every check has passed, so a refused change uses up none of the shared staff writes.
+  consumeStaffWrite();
   const before =
     store.membershipRoles.get(key) ??
     (membership ? legacyRoles(membership, org) : []);

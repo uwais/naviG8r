@@ -9,7 +9,6 @@ import { bookShipment } from "./services.ts";
 test("V1 and V2 shells coexist without embedded records", async (t) => {
   const f = await httpFixture(t);
   for (const path of [
-    "/admin",
     "/ops",
     "/admin/v1",
     "/ops/v1",
@@ -35,9 +34,10 @@ test("V1 and V2 shells coexist without embedded records", async (t) => {
       );
     }
   }
+  // /admin is the redesigned page now; opsStaffCard.test.ts covers it.
   assert.equal(
     await (await fetch(f.base + "/admin")).text(),
-    await (await fetch(f.base + "/admin/v2")).text(),
+    await (await fetch(f.base + "/ops/beta")).text(),
   );
   assert.equal(
     await (await fetch(f.base + "/ops")).text(),
@@ -295,6 +295,7 @@ test("canonical admin grants survive restart and cannot remove the last administ
         "POST",
         { userId: f.admin.user.id, orgId: f.admin.orgId, roles: [] },
         f.tokens.admin,
+        headers,
       )
     ).status,
     409,
