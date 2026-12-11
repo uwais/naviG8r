@@ -6,13 +6,14 @@ import { withoutCarrierTransporterId } from "./carrierTransporterId.ts";
 import { isActiveEntity } from "./softDelete.ts";
 import crypto from "node:crypto";
 import {
+  attachRazorpayOrderForShipment,
   bookShipment,
   customerEligibleAnchorTripsPhaseA,
-  shipmentWithCarrierDisplay,
-  tripWithCarrierDisplay,
-  attachRazorpayOrderForShipment,
   isOpsAdmin,
   isOpsAgent,
+  rollbackBooking,
+  shipmentWithCarrierDisplay,
+  tripWithCarrierDisplay,
 } from "./services.ts";
 import type {
   GeoPoint,
@@ -249,6 +250,19 @@ export function integrationLoadResponse(store: Store, shipment: Shipment, connec
   };
 }
 
+/** Drops the created and carrier-assigned notices bookShipment already wrote for a booking that did not stay. */
+function dropIntegrationEventsForShipment(store: Store, shipmentId: string): void {
+  const eventIds = new Set<string>();
+  for (const [id, event] of store.integrationEvents) {
+    if (event.shipmentId !== shipmentId) continue;
+    eventIds.add(id);
+    store.integrationEvents.delete(id);
+  }
+  for (const [id, delivery] of store.integrationWebhookDeliveries) {
+    if (eventIds.has(delivery.eventId)) store.integrationWebhookDeliveries.delete(id);
+  }
+}
+
 export async function createIntegrationLoad(
   store: Store,
   ctx: IntegrationAuthContext,
@@ -311,19 +325,27 @@ export async function createIntegrationLoad(
     integrationConnectionId: conn.id,
     metadata: params.metadata,
   });
-  // As the app's booking does: the company's own booking of a route made for its open load books that load. An ERP
-  // request has no signed-in user, so the load's audit row names the ERP booking as its actor.
+
+  try {
+    if (conn.paymentPolicy === "portal_checkout" && razorpayPaymentsEnabled()) {
+      await attachRazorpayOrderForShipment(store, shipment.id);
+    }
+    if (conn.paymentPolicy === "erp_preauthorized") {
+      applyErpPreauthorizedPayment(store, shipment);
+      emitIntegrationEvent(store, { eventType: "load.payment_authorized", shipmentId: shipment.id });
+    }
+  } catch (error) {
+    // The unpaid-booking timer does not close an ERP booking, and this request is saved even when it
+    // answers with an error. Undo the booking before that save, or the trip keeps the room forever.
+    rollbackBooking(store, shipment.id);
+    if (!store.shipments.has(shipment.id)) dropIntegrationEventsForShipment(store, shipment.id);
+    throw error;
+  }
+
+  // As the app's booking does: the company's own booking of a route made for its open load books that load, and only
+  // once the booking is one the shipper can pay. An ERP request has no signed-in user, so the audit row names this booking.
   const requestId = authorizationContext.getStore()?.requestId ?? crypto.randomUUID();
   authorizationContext.run({ requestId, system: true, systemActor: "system:erp-booking" }, () => markPostedLoadBooked(store, shipment));
-
-  if (conn.paymentPolicy === "portal_checkout" && razorpayPaymentsEnabled()) {
-    await attachRazorpayOrderForShipment(store, shipment.id);
-  }
-
-  if (conn.paymentPolicy === "erp_preauthorized") {
-    applyErpPreauthorizedPayment(store, shipment);
-    emitIntegrationEvent(store, { eventType: "load.payment_authorized", shipmentId: shipment.id });
-  }
 
   if (params.idempotencyKey?.trim()) {
     recordIdempotency(store, ctx.orgId, params.idempotencyKey.trim(), shipment.id);
