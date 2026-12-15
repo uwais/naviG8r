@@ -3,6 +3,8 @@ import { dashboardList, onboardCarrier, reason as requireReasonCode, setInternal
 import { adminDashboardV1Html } from "./adminDashboardV1.ts";
 import { opsPortalHtml } from "./opsPortal.ts";
 import { StaffWriteRateLimited, staffRoutes, staffWriteLimit } from "./platformStaff.ts";
+import { testCompanyRoutes } from "./testCompanyCreation.ts";
+import { isTestCompany } from "./testCompanies.ts";
 import { opsConsoleBetaContentSecurityPolicy, opsConsoleBetaHtml } from "./opsConsoleBeta.ts";
 import { staffSignInFromEnv } from "./staffSignIn.ts";
 import { assertAdminRemains, authorizationContext, AuthorizationError, resolvePrincipal, principalFor, requirePermission, acceptPod, recordAudit, compatibleRole, legacyRoles, ROLES } from "./rbac.ts";
@@ -225,6 +227,15 @@ function bearerToken(req: http.IncomingMessage): string | null {
 function requireUserId(req: http.IncomingMessage, store: ReturnType<typeof loadStoreFromDisk>): string {
   const { userId } = verifyBearer(store, bearerToken(req));
   return userId;
+}
+
+/** The public trip routes need no sign-in, so a visitor, or any sign-in that does not resolve, counts as real. */
+function viewerIsTestCompany(req: http.IncomingMessage, store: ReturnType<typeof loadStoreFromDisk>): boolean {
+  try {
+    return isTestCompany(store, resolvePrincipal(store, requireUserId(req, store), header(req, "x-organization-id")).organizationId);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -513,6 +524,7 @@ export async function createApp(options: {
   const pushRateLimiter = new FixedWindowRateLimiter();
   const consumeStaffWrite = staffWriteLimit();
   const staffRoute = staffRoutes(consumeStaffWrite);
+  const testCompanyRoute = testCompanyRoutes(consumeStaffWrite);
   const loadBoardRateLimiter = new FixedWindowRateLimiter();
   const signUpRateLimiters = { byAddress: new FixedWindowRateLimiter(10_000), byPhone: new FixedWindowRateLimiter(10_000) };
   const firebaseExchangeIpLimit = positiveIntegerEnv("FIREBASE_EXCHANGE_IP_LIMIT", 30);
@@ -620,7 +632,7 @@ export async function createApp(options: {
         requirePermission(store, "user.role_manage");
         const out = setInternalAccess(store, await readJson(req), consumeStaffWrite); await persist(); return json(res, 200, out);
       }
-      const staffReply = await staffRoute(store, method, url.pathname, () => readJson(req));
+      const staffReply = await staffRoute(store, method, url.pathname, () => readJson(req)) ?? await testCompanyRoute(store, method, url.pathname, () => readJson(req));
       if (staffReply) { if (method !== "GET") await persist(); return json(res, staffReply.status, staffReply.body); }
 
       if (method === "GET" && url.pathname === "/health") {
@@ -844,7 +856,7 @@ export async function createApp(options: {
         const p = requirePermission(store, "audit.read");
         const financial = new Set(["PAYMENT_CAPTURED", "PAYMENT_REFUNDED", "PAYMENT_HOLD_RELEASED", "PAYMENT_AFTER_CANCEL", "PAYMENT_MARKED_REFUNDED", "SETTLEMENT_RELEASED"]);
         const events = [...store.auditEvents.values()].filter(e => p.internal ?
-          ((p.roles.includes("ADMIN") && ["ROLE_ASSIGNED", "ROLE_REMOVED", "USER_DEACTIVATED", "STAFF_USER_CREATED"].includes(e.action)) || (p.roles.includes("FINANCE") && financial.has(e.action)) || (p.roles.includes("OPS") && !financial.has(e.action) && !e.action.startsWith("ROLE_"))) : e.actorOrganizationId === p.organizationId && e.actorUserId === p.userId);
+          ((p.roles.includes("ADMIN") && ["ROLE_ASSIGNED", "ROLE_REMOVED", "USER_DEACTIVATED", "STAFF_USER_CREATED", "TEST_COMPANY_CREATED"].includes(e.action)) || (p.roles.includes("FINANCE") && financial.has(e.action)) || (p.roles.includes("OPS") && !financial.has(e.action) && !e.action.startsWith("ROLE_"))) : e.actorOrganizationId === p.organizationId && e.actorUserId === p.userId);
         return json(res, 200, { events });
       }
 
@@ -1308,6 +1320,7 @@ export async function createApp(options: {
           pickup: { lat: pickupLat, lng: pickupLng },
           drop: { lat: dropLat, lng: dropLng },
           weightKg,
+          testCompanies: viewerIsTestCompany(req, store),
         }).map((row) => ({
           ...row,
           trip: tripForPublicListing(store, row.trip),
@@ -1455,13 +1468,13 @@ export async function createApp(options: {
         const tripId = url.pathname.slice("/anchor-trips/".length).split("/")[0] ?? "";
         if (tripId.length > 0) {
           const trip = store.anchorTrips.get(tripId);
-          if (!trip || trip.inactiveAtUtcMs != null) return json(res, 404, { error: "trip_not_found" });
+          if (!trip || trip.inactiveAtUtcMs != null || isTestCompany(store, trip.carrierId) !== viewerIsTestCompany(req, store)) return json(res, 404, { error: "trip_not_found" });
           return json(res, 200, { trip: tripForPublicListing(store, trip) });
         }
       }
 
       if (method === "GET" && url.pathname === "/anchor-trips") {
-        return json(res, 200, { trips: tripsForBookATrip(store) });
+        return json(res, 200, { trips: tripsForBookATrip(store, viewerIsTestCompany(req, store)) });
       }
 
       if (method === "POST" && url.pathname === "/shipments/quote") {
@@ -1475,6 +1488,7 @@ export async function createApp(options: {
           pickup: body?.pickup,
           drop: body?.drop,
           anchorTripId,
+          testCompanies: isTestCompany(store, authorizationContext.getStore()?.principal?.organizationId),
         });
         return json(res, 200, { quote });
       }
@@ -1550,7 +1564,7 @@ export async function createApp(options: {
         });
 
         try {
-          if (razorpayPaymentsEnabled()) {
+          if (store.payments.get(shipment.paymentId)?.provider === "RAZORPAY") {
             await attachRazorpayOrderForShipment(store, shipment.id);
           }
         } catch (e) {
@@ -1569,7 +1583,7 @@ export async function createApp(options: {
           shipment: shipmentWithCarrierDisplay(store, shipment),
           payment: pay,
         };
-        if (razorpayPaymentsEnabled() && rzpKey) bodyOut["razorpayKeyId"] = rzpKey;
+        if (pay?.provider === "RAZORPAY" && rzpKey) bodyOut["razorpayKeyId"] = rzpKey;
         return json(res, 201, bodyOut);
       }
 
@@ -1636,7 +1650,7 @@ export async function createApp(options: {
         } catch {
           return json(res, 403, { error: "forbidden" });
         }
-        const shipments = opsListPendingRelease(store);
+        const shipments = opsListPendingRelease(store).map((s) => isTestCompany(store, s.carrierId) ? { ...s, testCompany: true } : s);
         return json(res, 200, { shipments });
       }
 

@@ -76,7 +76,7 @@ older pages stay at `/admin/v1`, `/ops/v1`, `/admin/v2`, `/ops/v2` and `/ops` un
 | `apps/api/src/opsConsoleBetaTabs.ts` | The Work and Staff tabs: the tab bar, which tab a role sees, arrow keys, and the `#work` / `#staff` address |
 | `apps/api/src/platformStaff.ts` | The staff routes (`GET|POST /v1/ops/staff`, `PUT /v1/ops/staff/:userId`) and `staffWriteLimit`, the one write limit every route that changes platform roles shares |
 
-The page has two tabs (owner, 2 Dec 2026): Work, the work cards, and Staff, the staff card alone (`showTabs` in
+The page has two tabs (owner, 2 Dec 2026): Work, the work cards, and Staff, the staff card then the Test companies card (`showTabs` in
 `opsConsoleBetaTabs.ts`). Switching loads nothing, and the address keeps the tab (`#work`, `#staff`) for a reload. Staff
 shows only with `user.role_manage` (ADMIN); with one tab left there is no tab bar. A card the role cannot act on is
 not shown: the carrier cards need `kyc.verify`, the e-way bill cards `eway_bill.check` (both OPS). Payments, trip cancel
@@ -101,6 +101,31 @@ for the chosen size under Capacity. Tests: `test/carrier_publish_fits_trucks_tes
 (`accept_booking.dart`) and the Assign sheet (`trip_assignment_card.dart`) show each truck's kg and disable a truck
 that carries less than the trip (`NvChoice.enabled`); the Assign sheet keeps the trip's own truck choosable. Tests:
 `test/truck_at_acceptance_test.dart`, `test/trip_assignment_test.dart`.
+
+### Test companies (14 Dec 2026)
+
+An admin creates a shipper or carrier as a test company from the Staff tab of `/admin`, so the team can try the Load
+Board and booking on production. A company is born test and stays test; no route marks or unmarks one. Test and real
+companies never see or reach each other, and test companies move no real money. The flag is
+`Organization.testCompany?: true` (`types.ts`); missing means real.
+
+| File | What it does |
+|---|---|
+| `apps/api/src/testCompanies.ts` | `isTestCompany` and `sameSide` (both test or both real). Every check below calls one of them |
+| `apps/api/src/testCompanyCreation.ts` | `GET|POST /v1/ops/test-companies` (ADMIN only, `organization.test_create`). Refuses a number with any account (`test_company_phone_in_use`), then makes the company with today's shipper sign-up or staff carrier onboarding (`createCarrierCompany` in `dashboard.ts`) and records `TEST_COMPANY_CREATED` |
+| `apps/api/src/opsConsoleBetaTestCompanies.ts` | The "Test companies" card: the Create a test company form and the list of those made |
+
+Where the sides are kept apart, each answering the other side as "not found":
+- Load Board: `alertCarriersOfNewLoad` (`loadAlerts.ts`), `postedLoadNoticeStillTheirs` (`loadBoardAudience.ts`),
+  `listBoard` (`postedLoads.ts`), `checkRouteForPostedLoad` (`routeForPostedLoad.ts`).
+- Trips: `tripsForBookATrip`, `customerEligibleAnchorTripsPhaseA` and `quoteShipmentMarketplace` take the viewer's
+  side; `bookShipment` refuses the other side with `anchor_trip_not_found` (`services.ts`). The public routes
+  `GET /anchor-trips`, `GET /anchor-trips/:id` and Match search read the side from the sign-in if there is one
+  (`viewerIsTestCompany` in `httpServer.ts`); a visitor counts as real.
+- Money: `bookShipment` gives a test company the MOCK payment even with Razorpay on; the booking routes and the ERP
+  booking attach a Razorpay order only to a RAZORPAY payment; `runPayoutBatchAuthorized` never pays a test carrier.
+- Staff see everything, with "Test company" on carrier approval, payments waiting for release and the Load Board card.
+  Only staff get the `testCompany` field (`rbacResponses.ts`).
 
 ## Entry points
 
@@ -145,7 +170,22 @@ is found, then one map; `test/two_place_map_test.dart` shows the checks to copy.
 in capitals, numbers and underscores, as `recordAudit` expects). You should see it in Add staff and in every row's
 reason list, and the option list tests in `opsStaffCard.test.ts` fail until you add it there too.
 
+**To add a new place where a shipper and a carrier meet (a list, a search, a notice):** filter it with `sameSide` or
+`isTestCompany` from `testCompanies.ts`, and answer the other side exactly as you answer a missing record, before any
+other check (a closed or full answer would tell them it exists). Add the new entry point to the walk in the first test
+of `testCompaniesApart.test.ts`, both directions. You should see that test fail without the filter and pass with it.
+
 ## Gotchas learned the hard way
+
+- **A test company is not marked in anything it reads.** Only staff get `testCompany` in replies (`rbacResponses.ts`),
+  so the app cannot show a "test" banner today; adding one needs a serializer change, on purpose.
+- **The public trip routes guess the side from the sign-in, and a failed sign-in counts as real.** A test company
+  member whose app sends no `x-organization-id` while in several companies sees real trips in the list; booking one
+  is still refused (`bookShipment`). The app sends the header on every request.
+- **One person can still belong to a test and a real company** through a later invite; nothing blocks it yet. The
+  companies stay apart, but that person sees both sides.
+- **A test carrier's ledger lines stay ACCRUED forever.** The payout run skips them, so they show as unpaid earnings
+  to the test carrier's owner. That is expected; never mark them paid by hand.
 
 - **The fake page in `apps/api/test/fakePage.ts` does not read markup.** Ids from a page's HTML become empty stand-ins,
   and properties given through `element(tag, { value })` are only attributes there. Set `value` and `checked` as

@@ -8,6 +8,7 @@ import { ApiError } from "../../services.ts";
 import { AuthorizationError, recordAudit } from "../../rbac.ts";
 import { isActiveEntity } from "../../softDelete.ts";
 import type { Store } from "../../store.ts";
+import { sameSide } from "../../testCompanies.ts";
 import type { AnchorTrip, GeoPoint } from "../../types.ts";
 import { alertShipperOfRoute } from "./loadAlerts.ts";
 import { requireBoardViewer } from "./loadBoardAudience.ts";
@@ -25,7 +26,9 @@ export function checkRouteForPostedLoad(store: Store, postedLoadId: unknown, rou
   const office = requireBoardViewer(store);
   if (office.organizationId !== route.orgId) throw new AuthorizationError("not_found", 404);
   const load = typeof postedLoadId === "string" ? store.postedLoads.get(postedLoadId) : undefined;
-  if (!load) throw new AuthorizationError("posted_load_not_found", 404);
+  // A load from the other side (test or real) is answered as missing, before the closed check, so its id, open or
+  // closed, tells the carrier nothing.
+  if (!load || !sameSide(store, load.shipperOrgId, office.organizationId)) throw new AuthorizationError("posted_load_not_found", 404);
   // A load whose shipper company was switched off has left the board, as listBoard shows it.
   if (load.state !== "OPEN" || !isActiveEntity(store.organizations.get(load.shipperOrgId))) throw new ApiError("posted_load_not_open", { state: load.state }, 409);
   const since = nowUtcMs - 60 * 60 * 1000;

@@ -54,6 +54,7 @@ import { isActiveEntity, markInactive } from "./softDelete.ts";
 import { assignedDriverMaySee, assignedTruckNumber, soloOwnerOperatorAssignment, tripAssignmentDisplay, truckOnUnfinishedTrip } from "./tripAssignmentRules.ts";
 import { shipmentsBlockingStart } from "./ewayBillStartGate.ts";
 import { leaveWindowEnded } from "./tripLeaveWindow.ts";
+import { isTestCompany, sameSide } from "./testCompanies.ts";
 import { requireLoweredCapacityStillCarriesTrips, requireTruckCarriesTrip, requireTruckForNewTrip } from "./tripFitsCompanyTrucks.ts";
 
 function nowUtcMs(): number {
@@ -182,7 +183,7 @@ function assertTruckNumberLength(registrationNumber: string): void {
 }
 
 /** Sign-up needs no account, so each text field it takes has a length cap. */
-function assertSignUpFieldLengths(params: { fullName: string; phone: string; orgDisplayName?: string }): void {
+export function assertSignUpFieldLengths(params: { fullName: string; phone: string; orgDisplayName?: string }): void {
   const caps = [["fullName", 100, "A name"], ["orgDisplayName", 100, "A company name"], ["phone", 20, "A phone number"]] as const;
   for (const [field, maxCharacters, label] of caps) {
     if (String(params[field] ?? "").trim().length > maxCharacters) {
@@ -251,14 +252,16 @@ export function tripForPublicListing(
 
 /**
  * The trips Book a trip lists. A trip whose leave window has ended stays only while a shipment is on it, because
- * the shipper's shipment lists name each shipment from this list by its trip's route and date.
+ * the shipper's shipment lists name each shipment from this list by its trip's route and date. Only the viewer's own
+ * side's trips are listed: a test shipper's shipments are all on test trips, so that exception still holds.
  */
-export function tripsForBookATrip(store: Store): ReturnType<typeof tripForPublicListing>[] {
+export function tripsForBookATrip(store: Store, viewerIsTestCompany: boolean): ReturnType<typeof tripForPublicListing>[] {
   const now = nowUtcMs();
   const tripIdsWithShipments = new Set([...store.shipments.values()].map((s) => s.anchorTripId));
   // A trip its carrier cancelled, or asked NaviG8r to cancel, is no longer on offer.
   return [...store.anchorTrips.values()]
     .filter((t) => t.inactiveAtUtcMs == null && t.status !== "CANCELLED" && t.status !== "CANCEL_REQUESTED")
+    .filter((t) => isTestCompany(store, t.carrierId) === viewerIsTestCompany)
     .filter((t) => !leaveWindowEnded(t, now) || tripIdsWithShipments.has(t.id))
     .map((t) => tripForPublicListing(store, t));
 }
@@ -1419,6 +1422,8 @@ export function customerEligibleAnchorTripsPhaseA(store: Store, params: {
   pickup: GeoPoint;
   drop: GeoPoint;
   weightKg: number;
+  /** Whether the searching shipper is a test company: only that side's trips are offered. */
+  testCompanies: boolean;
   maxPickupDistanceKm?: number;
   maxDropDistanceKm?: number;
 }): Array<{
@@ -1440,6 +1445,7 @@ export function customerEligibleAnchorTripsPhaseA(store: Store, params: {
 
   const now = nowUtcMs();
   for (const trip of store.anchorTrips.values()) {
+    if (isTestCompany(store, trip.carrierId) !== params.testCompanies) continue;
     if (trip.status !== "OPEN") continue;
     if (leaveWindowEnded(trip, now)) continue;
     const remaining = trip.capacityKg - trip.reservedKg;
@@ -1548,6 +1554,8 @@ export function quoteShipmentMarketplace(store: Store, params: {
   pickup?: unknown;
   drop?: unknown;
   anchorTripId?: string;
+  /** Whether the quoting shipper is a test company. A trip from the other side is priced as if none was named. */
+  testCompanies: boolean;
 }): { grossPaise: number; breakdown: FreightBreakdown } {
   if (!weightKgInRange(params.weightKg)) throw new ApiError("invalid_weightKg", {});
 
@@ -1557,7 +1565,7 @@ export function quoteShipmentMarketplace(store: Store, params: {
 
   if (params.anchorTripId) {
     const trip = store.anchorTrips.get(params.anchorTripId);
-    if (trip) {
+    if (trip && isTestCompany(store, trip.carrierId) === params.testCompanies) {
       vehicleClass = trip.vehicleClass;
       if (trip.origin && trip.destination) {
         laneKm = haversineKm(trip.origin, trip.destination);
@@ -1700,6 +1708,8 @@ export function bookShipment(store: Store, params: {
   if (addressTooLong(params.pickupAddress) || addressTooLong(params.dropAddress)) throw new Error("address_too_long");
   const trip = store.anchorTrips.get(params.anchorTripId);
   if (!trip || !isActiveEntity(trip)) throw new Error("anchor_trip_not_found");
+  // The same answer as a missing trip, so a shipper cannot learn that a trip on the other side exists.
+  if (!sameSide(store, trip.carrierId, params.customerOrg.id)) throw new Error("anchor_trip_not_found");
   if (trip.status !== "OPEN") throw new Error("anchor_trip_not_open");
   if (leaveWindowEnded(trip, nowUtcMs())) {
     throw new ApiError("anchor_trip_leave_window_ended", { detail: "The last day this trip can leave has passed. Choose another trip." }, 409);
@@ -1739,7 +1749,8 @@ export function bookShipment(store: Store, params: {
   const { commissionPaise, netToCarrierPaise } = moneySplit(grossPaise);
   const now = nowUtcMs();
 
-  const useRzp = razorpayPaymentsEnabled();
+  // Test companies use pretend money (owner, 14 Dec 2026): their bookings never reach live Razorpay.
+  const useRzp = razorpayPaymentsEnabled() && !isTestCompany(store, params.customerOrg.id);
   const payment: Payment = {
     id: id("payin"),
     shipmentId: "pending", // set after shipment id is generated
@@ -2497,8 +2508,10 @@ export async function runPayoutBatch(store: Store, params: { nowUtcMs?: number }
 async function runPayoutBatchAuthorized(store: Store, params: { nowUtcMs?: number }): Promise<PayoutBatch> {
   const now = params.nowUtcMs ?? Date.now();
   const provider = payoutsMode();
+  // A test carrier is never paid: its lines stay ACCRUED, so no batch, bookkeeping or RazorpayX, ever counts them.
   const eligibleLines = [...store.ledgerLines.values()].filter(
     (l) => isActiveEntity(l) && l.status === "ACCRUED" && l.payoutBatchCutoffUtcMs <= now && paymentReady(store.shipments.get(l.shipmentId), now) && store.shipments.get(l.shipmentId)?.status === "DELIVERED"
+      && !isTestCompany(store, l.carrierId)
   );
   if (eligibleLines.length === 0) {
     // Still create an empty batch for determinism in MVP.

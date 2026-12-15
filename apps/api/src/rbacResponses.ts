@@ -28,6 +28,8 @@ export function serializeResponse(value: unknown): unknown {
     if (p?.roles.includes("CARRIER")) keys.push("readyToAccept");
     if (p?.roles.some(r => ["CARRIER", "FINANCE"].includes(r))) keys.push("netToCarrierPaise");
     if (p?.roles.includes("FINANCE")) keys.push("commissionPaise", "paymentId");
+    // Set only by the payments waiting for release list, for staff. A test company is never told it is one.
+    if (p?.internal) keys.push("testCompany");
     const ewayBill = ewayBillForRoles(v.ewayBill as EwayBill | undefined, p?.roles ?? []);
     // Everyone who may read the shipment may see its delivery photos (owner, 22 Oct 2026). Only which photos there
     // are: each file comes from its own route, and who sent it and its checksum stay on the server.
@@ -42,7 +44,9 @@ export function serializeResponse(value: unknown): unknown {
   } else if ("kind" in v && "kycStatus" in v) {
     out = pick(v, ["id", "kind", "displayName", "kycStatus", "createdAtUtcMs", "inactiveAtUtcMs", "rejectionReasonCode", "approvalTakenBack",
       // The carrier office (whoever may assign trips) reads its own transporter ID; its drivers have no use for it.
-      ...(p !== undefined && p.roles.includes("CARRIER") && p.permissions.includes("trip.assign") && v.id === p.organizationId ? ["transporterId"] : [])]);
+      ...(p !== undefined && p.roles.includes("CARRIER") && p.permissions.includes("trip.assign") && v.id === p.organizationId ? ["transporterId"] : []),
+      // Staff only: shippers and carriers never see which companies are test companies, their own included.
+      ...(p?.internal ? ["testCompany"] : [])]);
   } else if ("originCity" in v && "reservedKg" in v) {
     out = pick(v, ["id", "carrierId", "carrierDisplayName", "originCity", "destCity", "origin", "destination", "windowStart", "windowEnd", "leaveWindowEnded", "vehicleClass", "capacityKg", "reservedKg", "status", "createdAtUtcMs", "startedAtUtcMs", "completedAtUtcMs",
       // Who drives is the carrier's own business, and ops'. Shippers and public trip lists never get it.

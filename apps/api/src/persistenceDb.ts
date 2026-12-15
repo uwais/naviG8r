@@ -151,6 +151,7 @@ export async function loadStoreFromDatabase(): Promise<Store> {
       payoutContactId: o.payoutContactId ?? undefined,
       payoutFundAccountId: o.payoutFundAccountId ?? undefined,
       transporterId: o.transporterId ?? undefined,
+      testCompany: o.testCompany ? true : undefined,
       inactiveAtUtcMs: o.inactiveAtUtcMs != null ? Number(o.inactiveAtUtcMs) : null,
       inactiveReason: o.inactiveReason ?? null,
     };
@@ -601,6 +602,7 @@ export async function saveStoreToDatabase(store: Store): Promise<void> {
         payoutContactId: o.payoutContactId ?? null,
         payoutFundAccountId: o.payoutFundAccountId ?? null,
         transporterId: o.transporterId ?? null,
+        testCompany: o.testCompany ?? null,
         ...softToDb(o),
       };
       await tx.organization.upsert({

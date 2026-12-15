@@ -4,6 +4,7 @@ import { withoutPodPhotos } from "./podPhotos.ts";
 import { withoutTripAssignment } from "./tripAssignmentRules.ts";
 import { withoutCarrierTransporterId } from "./carrierTransporterId.ts";
 import { isActiveEntity } from "./softDelete.ts";
+import { isTestCompany } from "./testCompanies.ts";
 import crypto from "node:crypto";
 import {
   bookShipment,
@@ -210,7 +211,8 @@ function recordIdempotency(store: Store, orgId: string, idempotencyKey: string, 
 function applyErpPreauthorizedPayment(store: Store, shipment: Shipment): void {
   const pay = store.payments.get(shipment.paymentId);
   if (!pay) return;
-  if (razorpayPaymentsEnabled()) {
+  // The booking's own provider, not the switch: a test company's booking is MOCK even with Razorpay on.
+  if (pay.provider === "RAZORPAY") {
     pay.status = "AUTHORIZED";
     pay.updatedAtUtcMs = nowUtcMs();
   } else {
@@ -289,6 +291,7 @@ export async function createIntegrationLoad(
       pickup: params.pickup,
       drop: params.drop,
       weightKg: params.weightKg,
+      testCompanies: isTestCompany(store, org.id),
     });
     const eligible = ranked.filter((r) => r.eligibility.eligible);
     if (!eligible.length) {
@@ -316,7 +319,7 @@ export async function createIntegrationLoad(
   const requestId = authorizationContext.getStore()?.requestId ?? crypto.randomUUID();
   authorizationContext.run({ requestId, system: true, systemActor: "system:erp-booking" }, () => markPostedLoadBooked(store, shipment));
 
-  if (conn.paymentPolicy === "portal_checkout" && razorpayPaymentsEnabled()) {
+  if (conn.paymentPolicy === "portal_checkout" && store.payments.get(shipment.paymentId)?.provider === "RAZORPAY") {
     await attachRazorpayOrderForShipment(store, shipment.id);
   }
 

@@ -27,6 +27,7 @@ model Organization {
   payoutContactId      String?
   payoutFundAccountId  String?
   transporterId        String?
+  testCompany          Boolean?
   inactiveAtUtcMs      BigInt?
   inactiveReason       String?
 }

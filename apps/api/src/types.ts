@@ -134,6 +134,8 @@ export type Organization = {
   payoutFundAccountId?: string;
   /** A carrier's GSTIN or TRANSIN, which shippers enter on the e-way bill so the bill is assigned to this carrier. */
   transporterId?: string;
+  /** Set only when an admin creates it as a test company, never changed after; missing means a real company. */
+  testCompany?: true;
 } & SoftDeleteFields;
 
 export type User = {

@@ -276,6 +276,12 @@ export function onboardCarrier(
       throw new AuthorizationError("request_id_conflict", 409);
     return { org: existing, created: false };
   }
+  return { org: createCarrierCompany(store, id, displayName, ownerUserId), created: true };
+}
+
+/** A carrier company not yet approved, with its owner, as staff onboarding makes it. The caller has checked everything. */
+export function createCarrierCompany(store: Store, id: string, displayName: string, ownerUserId: string) {
+  const key = `${ownerUserId}:${id}`;
   const org = {
     id,
     kind: "CARRIER_FLEET" as const,
@@ -300,7 +306,7 @@ export function onboardCarrier(
     "NOT_STARTED",
   );
   recordAudit(store, "ROLE_ASSIGNED", "membership", key, "ABSENT", "CARRIER");
-  return { org, created: true };
+  return org;
 }
 
 /** Internal membership creation is explicit; the legacy grant endpoint remains compatible. */
