@@ -80,9 +80,10 @@ async function loadTestCompanies() {
 function testCompanyRow(company) {
   const carrier = company.kind === 'CARRIER';
   const approval = carrier ? (company.approved ? ' · Approved' : ' · Not approved yet') : '';
+  const owner = company.ownerName || company.ownerPhoneLastFour ? 'owner ' + company.ownerName + ', ' + company.ownerCountryCode + ' number ending ' + company.ownerPhoneLastFour : 'no owner';
   return element('article', { class: 'body', 'aria-label': company.companyName },
     element('strong', { text: company.companyName }),
-    element('div', { class: 'caption', text: (carrier ? 'Carrier' : 'Shipper') + ' · owner ' + company.ownerName + ', ' + company.ownerCountryCode + ' number ending ' + company.ownerPhoneLastFour + approval }));
+    element('div', { class: 'caption', text: (carrier ? 'Carrier' : 'Shipper') + ' · ' + owner + approval }));
 }
 
 const addTestCompanyFields = { Kind: 'addTestCompanyKind', Name: 'addTestCompanyName', Owner: 'addTestCompanyOwner', Country: 'addTestCompanyCountry', Phone: 'addTestCompanyPhone', Reason: 'addTestCompanyReason' };

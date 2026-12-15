@@ -83,7 +83,7 @@ function countFetchCalls(t: { after: (fn: () => void) => void }) {
 
 const bankDetails = { accountHolderName: "Ravi Kumar", ifsc: "HDFC0001234", accountNumber: "1234567890" };
 
-test("real payouts: a test carrier saving bank details makes no RazorpayX call", async (t) => {
+test("real payouts: an approved test carrier saving bank details makes no RazorpayX call and stays approved", async (t) => {
   const calls = countFetchCalls(t);
   const { store, onboard } = carrierOwner();
   store.organizations.set(onboard.org.id, { ...store.organizations.get(onboard.org.id)!, testCompany: true });
@@ -92,6 +92,17 @@ test("real payouts: a test carrier saving bank details makes no RazorpayX call",
 
   assert.deepEqual(calls, []);
   assert.equal(setup.org.payoutFundAccountId, undefined);
+  assert.equal(setup.org.kycStatus, "APPROVED");
+});
+
+test("real payouts: a test carrier not yet approved becomes SUBMITTED when it saves bank details", async (t) => {
+  const calls = countFetchCalls(t);
+  const { store, onboard } = carrierOwner();
+  store.organizations.set(onboard.org.id, { ...store.organizations.get(onboard.org.id)!, testCompany: true, kycStatus: "NOT_STARTED" });
+
+  const setup = await pilotSubmitPayoutSetup(store, onboard.user.id, { orgId: onboard.org.id, ...bankDetails });
+
+  assert.deepEqual(calls, []);
   assert.equal(setup.org.kycStatus, "SUBMITTED");
 });
 

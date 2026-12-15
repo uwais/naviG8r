@@ -49,12 +49,15 @@ test("the Staff tab holds the Test companies card after the staff card, with its
 test("an admin sees each test company with its kind, the last four digits of the owner's number and whether it is approved", async t => {
   const f = await httpFixture(t);
   await f.request("/v1/ops/test-companies", "POST", { kind: "CARRIER", companyName: "Trial Carrier", ownerName: "Trial Owner", countryCode: "+91", phone: "8000000052" }, f.tokens.admin, reason);
+  f.store.organizations.set("org_ownerless", { id: "org_ownerless", kind: "CUSTOMER", displayName: "Ownerless Shipper", kycStatus: "APPROVED", createdAtUtcMs: 1, testCompany: true });
   const page = await openAs(f, f.tokens.admin);
   assert.equal(page.byId("addTestCompanyForm").hidden, false);
   const [row] = rows(page);
   assert.equal(row?.getAttribute("aria-label"), "Trial Carrier");
   assert.ok(row!.textContent.includes("Carrier · owner Trial Owner, +91 number ending 0052 · Not approved yet"), row!.textContent);
   assert.equal(row!.textContent.includes("8000000052"), false);
+  const ownerless = rows(page).find(article => article.getAttribute("aria-label") === "Ownerless Shipper");
+  assert.ok(ownerless!.textContent.includes("Shipper · no owner"), ownerless!.textContent);
 });
 
 test("Create test company sends the chosen reason, says who signs in, and reloads the list", async t => {

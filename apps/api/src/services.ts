@@ -1210,9 +1210,11 @@ export async function pilotSubmitPayoutSetup(
     }
   }
 
-  const updated: Organization = { ...org, kycStatus: "SUBMITTED" };
+  // A test carrier lands here even with real payouts on, so it keeps approval as a real carrier does above.
+  const keepsApproval = isTestCompany(store, org.id) && org.kycStatus === "APPROVED";
+  const updated: Organization = { ...org, kycStatus: keepsApproval ? "APPROVED" : "SUBMITTED" };
   store.organizations.set(org.id, updated);
-      auditAsUser(store, userId, "BANK_ACCOUNT_CHANGED", "organization", org.id);
+  auditAsUser(store, userId, "BANK_ACCOUNT_CHANGED", "organization", org.id);
   return {
     org: updated,
     // Without real payouts this call keeps no bank details and moves no money, so the reply promises neither.
