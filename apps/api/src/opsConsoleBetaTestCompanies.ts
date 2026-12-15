@@ -18,11 +18,12 @@ const field = (id: string, label: string, control: string) =>
 export const testCompanyMarkup = `
     <section id="testCompanies" class="card span3" aria-labelledby="testCompaniesTitle">
       <div class="head"><h2 id="testCompaniesTitle">Test companies</h2><div class="grow"></div><span id="testCompanyListUpdated" class="caption"></span><button id="testCompanyListReload" class="btn btn-quiet btn-sm" type="button">Reload</button></div>
-      <div class="body"><p class="caption">Test companies only see each other. Real companies never see them.</p></div>
+      <div class="body"><p class="caption">Test companies only see each other. Real companies never see them.</p>
+        <p class="caption">Never invite anyone from a real company into a test company.</p></div>
       <div id="testCompaniesOff" class="body" hidden></div>
       <form id="addTestCompanyForm" class="body" novalidate autocomplete="off" aria-labelledby="addTestCompanyTitle" hidden>
         <h3 id="addTestCompanyTitle">Create a test company</h3>
-        <p class="caption">It uses pretend money and stays a test company. Use a number that has no account yet.</p>
+        <p class="caption">It uses pretend money and stays a test company. Use a phone your team holds, with no account yet.</p>
         ${field("addTestCompanyKind", "Shipper or carrier", `<select id="addTestCompanyKind" class="field">${kindOptions}</select>`)}
         ${field("addTestCompanyName", "Company name", '<input id="addTestCompanyName" class="field" autocomplete="off">')}
         ${field("addTestCompanyOwner", "Owner name", '<input id="addTestCompanyOwner" class="field" autocomplete="off">')}
@@ -59,9 +60,8 @@ refusedBeforeChange.push('test_company_phone_in_use', 'invalid_company_kind', 'i
 function testCompanyProblem(error) {
   if (testCompanyWords[error.code]) return testCompanyWords[error.code];
   if (!error.answered) return "The server didn't respond. Reload the list to see whether the company was made.";
-  return error.unchanged ? 'That did not work. Nothing changed. Try again.' : "That did not work, and the page couldn't confirm whether it was saved. Reload the list before trying again.";
+  return error.unchanged ? 'That did not work. Nothing changed. Try again.' : 'That did not work, and the page could not tell if it saved. Reload the list first.';
 }
-let testCompanyCount = 0;
 
 async function loadTestCompanies() {
   const admin = can('organization.test_create');
@@ -74,7 +74,6 @@ async function loadTestCompanies() {
   try { companies = (await request('/v1/ops/test-companies')).testCompanies; }
   catch (error) { sectionFailed('testCompanyList', 'test companies', error, loadTestCompanies); return; }
   sectionLoaded('testCompanyList');
-  testCompanyCount = companies.length;
   byId('testCompanyListBody').replaceChildren(...(companies.length ? companies.map(testCompanyRow) : [element('div', { class: 'body' }, element('p', { text: 'No test companies yet.' }))]));
 }
 
@@ -83,7 +82,7 @@ function testCompanyRow(company) {
   const approval = carrier ? (company.approved ? ' · Approved' : ' · Not approved yet') : '';
   return element('article', { class: 'body', 'aria-label': company.companyName },
     element('strong', { text: company.companyName }),
-    element('div', { class: 'caption', text: (carrier ? 'Carrier' : 'Shipper') + ' · owner ' + company.ownerName + ', ' + company.ownerPhone + approval }));
+    element('div', { class: 'caption', text: (carrier ? 'Carrier' : 'Shipper') + ' · owner ' + company.ownerName + ', ' + company.ownerCountryCode + ' number ending ' + company.ownerPhoneLastFour + approval }));
 }
 
 const addTestCompanyFields = { Kind: 'addTestCompanyKind', Name: 'addTestCompanyName', Owner: 'addTestCompanyOwner', Country: 'addTestCompanyCountry', Phone: 'addTestCompanyPhone', Reason: 'addTestCompanyReason' };
@@ -127,9 +126,7 @@ byId('addTestCompanyForm').onsubmit = async event => {
   done.tabIndex = -1;
   byId('addTestCompanyResult').replaceChildren(done);
   done.focus();
-  const list = byId('testCompanyListBody');
-  list.replaceChildren(testCompanyRow(created), ...(testCompanyCount ? list.children : []));
-  testCompanyCount += 1;
+  await loadTestCompanies();
 };
 byId('testCompanyListReload').onclick = () => run(loadTestCompanies, "Couldn't reload");
 `;

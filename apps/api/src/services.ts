@@ -1181,8 +1181,8 @@ export async function pilotSubmitPayoutSetup(
   const { accountHolderName, ifsc, accountNumber } = checked.value;
 
   // With real payouts enabled, provision a RazorpayX contact + fund account so this
-  // carrier can actually receive transfers.
-  if (razorpayPayoutsEnabled()) {
+  // carrier can actually receive transfers. A test carrier is never paid out, so it never reaches RazorpayX.
+  if (razorpayPayoutsEnabled() && !isTestCompany(store, org.id)) {
     try {
       const { contactId, fundAccountId } = await createRazorpayBankFundAccount({
         name: accountHolderName,
@@ -1423,7 +1423,7 @@ export function customerEligibleAnchorTripsPhaseA(store: Store, params: {
   drop: GeoPoint;
   weightKg: number;
   /** Whether the searching shipper is a test company: only that side's trips are offered. */
-  testCompanies: boolean;
+  shipperIsTestCompany: boolean;
   maxPickupDistanceKm?: number;
   maxDropDistanceKm?: number;
 }): Array<{
@@ -1445,7 +1445,7 @@ export function customerEligibleAnchorTripsPhaseA(store: Store, params: {
 
   const now = nowUtcMs();
   for (const trip of store.anchorTrips.values()) {
-    if (isTestCompany(store, trip.carrierId) !== params.testCompanies) continue;
+    if (isTestCompany(store, trip.carrierId) !== params.shipperIsTestCompany) continue;
     if (trip.status !== "OPEN") continue;
     if (leaveWindowEnded(trip, now)) continue;
     const remaining = trip.capacityKg - trip.reservedKg;
@@ -1555,7 +1555,7 @@ export function quoteShipmentMarketplace(store: Store, params: {
   drop?: unknown;
   anchorTripId?: string;
   /** Whether the quoting shipper is a test company. A trip from the other side is priced as if none was named. */
-  testCompanies: boolean;
+  shipperIsTestCompany: boolean;
 }): { grossPaise: number; breakdown: FreightBreakdown } {
   if (!weightKgInRange(params.weightKg)) throw new ApiError("invalid_weightKg", {});
 
@@ -1565,7 +1565,7 @@ export function quoteShipmentMarketplace(store: Store, params: {
 
   if (params.anchorTripId) {
     const trip = store.anchorTrips.get(params.anchorTripId);
-    if (trip && isTestCompany(store, trip.carrierId) === params.testCompanies) {
+    if (trip && isTestCompany(store, trip.carrierId) === params.shipperIsTestCompany) {
       vehicleClass = trip.vehicleClass;
       if (trip.origin && trip.destination) {
         laneKm = haversineKm(trip.origin, trip.destination);

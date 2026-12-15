@@ -39,22 +39,25 @@ test("the Staff tab holds the Test companies card after the staff card, with its
   const staffPanel = html.indexOf('id="staffPanel"'), staffCard = html.indexOf('<section id="staff"'), card = html.indexOf('<section id="testCompanies"');
   assert.ok(staffPanel > 0 && staffCard > staffPanel && card > staffCard, "in the Staff tab, after the staff card");
   assert.ok(html.includes("Test companies only see each other. Real companies never see them."));
+  assert.ok(html.includes("Never invite anyone from a real company into a test company."));
+  assert.ok(html.includes("It uses pretend money and stays a test company. Use a phone your team holds, with no account yet."));
   assert.match(html, /<select id="addTestCompanyKind" class="field"><option value="">Choose one<\/option><option value="SHIPPER">Shipper<\/option><option value="CARRIER">Carrier<\/option><\/select>/);
   assert.match(html, /<select id="addTestCompanyReason" class="field"><option value="">Choose a reason<\/option><option value="LIVE_TESTING">Live testing<\/option><option value="TEAM_TRAINING">Team training<\/option><\/select>/);
   for (const id of ["Kind", "Name", "Owner", "Country", "Phone", "Reason"]) assert.ok(html.includes(`<div id="addTestCompany${id}Error"></div>`), id);
 });
 
-test("an admin sees each test company with its kind, owner's number and whether it is approved", async t => {
+test("an admin sees each test company with its kind, the last four digits of the owner's number and whether it is approved", async t => {
   const f = await httpFixture(t);
   await f.request("/v1/ops/test-companies", "POST", { kind: "CARRIER", companyName: "Trial Carrier", ownerName: "Trial Owner", countryCode: "+91", phone: "8000000052" }, f.tokens.admin, reason);
   const page = await openAs(f, f.tokens.admin);
   assert.equal(page.byId("addTestCompanyForm").hidden, false);
   const [row] = rows(page);
   assert.equal(row?.getAttribute("aria-label"), "Trial Carrier");
-  assert.ok(row!.textContent.includes("Carrier · owner Trial Owner, +91 8000000052 · Not approved yet"), row!.textContent);
+  assert.ok(row!.textContent.includes("Carrier · owner Trial Owner, +91 number ending 0052 · Not approved yet"), row!.textContent);
+  assert.equal(row!.textContent.includes("8000000052"), false);
 });
 
-test("Create test company sends the chosen reason, says who signs in, and puts the company at the top", async t => {
+test("Create test company sends the chosen reason, says who signs in, and reloads the list", async t => {
   const f = await httpFixture(t);
   const page = await openAs(f, f.tokens.admin);
   await createTestCompany(page, { kind: "SHIPPER", name: "Trial Shipper", owner: "Trial Owner", phone: "8000000051", reason: "LIVE_TESTING" });
@@ -63,8 +66,10 @@ test("Create test company sends the chosen reason, says who signs in, and puts t
   assert.deepEqual(writes(page).map(request => [request.method, request.path]), [["POST", "/v1/ops/test-companies"]]);
   const created = [...f.store.auditEvents.values()].find(e => e.action === "TEST_COMPANY_CREATED");
   assert.equal(created?.reasonCode, "LIVE_TESTING");
+  const post = page.requests.findIndex(request => request.method === "POST");
+  assert.ok(page.requests.slice(post + 1).some(request => request.method === "GET" && request.path === "/v1/ops/test-companies"), "the list is reloaded after the create");
   assert.equal(rows(page)[0]?.getAttribute("aria-label"), "Trial Shipper");
-  assert.ok(rows(page)[0]!.textContent.includes("Shipper · owner Trial Owner, +91 8000000051"));
+  assert.ok(rows(page)[0]!.textContent.includes("Shipper · owner Trial Owner, +91 number ending 0051"), rows(page)[0]!.textContent);
   for (const id of ["addTestCompanyKind", "addTestCompanyName", "addTestCompanyOwner", "addTestCompanyPhone", "addTestCompanyReason"]) assert.equal(page.byId(id).value, "", id);
 });
 

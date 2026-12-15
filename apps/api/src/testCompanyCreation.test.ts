@@ -34,7 +34,8 @@ test("a test shipper and its owner are made in one step, recorded with the reaso
   const out = await create(f, shipperBody);
   assert.equal(out.status, 201, JSON.stringify(out.body));
   const orgId = out.body.testCompany.organizationId as string;
-  assert.deepEqual(out.body.testCompany, { organizationId: orgId, companyName: "Trial Shipper", kind: "SHIPPER", ownerName: "Trial Owner", ownerPhone: "+91 8000000051" });
+  assert.deepEqual(out.body.testCompany, { organizationId: orgId, companyName: "Trial Shipper", kind: "SHIPPER", ownerName: "Trial Owner",
+    ownerCountryCode: "+91", ownerPhoneLastFour: "0051", ownerPhone: "+91 8000000051" });
   const org = f.store.organizations.get(orgId)!;
   assert.deepEqual([org.kind, org.testCompany], ["CUSTOMER", true]);
 
@@ -53,7 +54,11 @@ test("a test shipper and its owner are made in one step, recorded with the reaso
   const restored = loadStoreFromDisk(f.dataFilePath!);
   assert.equal(restored.organizations.get(orgId)?.testCompany, true);
   assert.equal([...restored.auditEvents.values()].filter(e => e.action === "TEST_COMPANY_CREATED").length, 1);
-  assert.deepEqual((await list(f)).body.testCompanies, [out.body.testCompany]);
+  // Only the reply to the create carries the full number; the list the page reloads shows the last four digits.
+  const { ownerPhone: _fullNumber, ...listed } = out.body.testCompany;
+  const listBody = (await list(f)).body;
+  assert.deepEqual(listBody.testCompanies, [listed]);
+  assert.equal(JSON.stringify(listBody).includes("8000000051"), false);
 });
 
 test("a test carrier starts not approved, like a real one, and waits in the approval queue marked as a test", async t => {
@@ -61,7 +66,8 @@ test("a test carrier starts not approved, like a real one, and waits in the appr
   const out = await create(f, carrierBody);
   assert.equal(out.status, 201, JSON.stringify(out.body));
   const orgId = out.body.testCompany.organizationId as string;
-  assert.deepEqual(out.body.testCompany, { organizationId: orgId, companyName: "Trial Carrier", kind: "CARRIER", ownerName: "Trial Carrier Owner", ownerPhone: "+91 8000000052", approved: false });
+  assert.deepEqual(out.body.testCompany, { organizationId: orgId, companyName: "Trial Carrier", kind: "CARRIER", ownerName: "Trial Carrier Owner",
+    ownerCountryCode: "+91", ownerPhoneLastFour: "0052", approved: false, ownerPhone: "+91 8000000052" });
   const org = f.store.organizations.get(orgId)!;
   assert.deepEqual([org.kind, org.kycStatus, org.testCompany], ["CARRIER_FLEET", "NOT_STARTED", true]);
   const owner = [...f.store.users.values()].find(u => u.phone === "8000000052")!;

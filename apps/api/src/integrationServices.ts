@@ -291,7 +291,7 @@ export async function createIntegrationLoad(
       pickup: params.pickup,
       drop: params.drop,
       weightKg: params.weightKg,
-      testCompanies: isTestCompany(store, org.id),
+      shipperIsTestCompany: isTestCompany(store, org.id),
     });
     const eligible = ranked.filter((r) => r.eligibility.eligible);
     if (!eligible.length) {

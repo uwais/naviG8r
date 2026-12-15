@@ -123,7 +123,8 @@ Where the sides are kept apart, each answering the other side as "not found":
   `GET /anchor-trips`, `GET /anchor-trips/:id` and Match search read the side from the sign-in if there is one
   (`viewerIsTestCompany` in `httpServer.ts`); a visitor counts as real.
 - Money: `bookShipment` gives a test company the MOCK payment even with Razorpay on; the booking routes and the ERP
-  booking attach a Razorpay order only to a RAZORPAY payment; `runPayoutBatchAuthorized` never pays a test carrier.
+  booking attach a Razorpay order only to a RAZORPAY payment; `runPayoutBatchAuthorized` never pays a test carrier, and
+  `pilotSubmitPayoutSetup` never sends a test carrier's bank details to RazorpayX.
 - Staff see everything, with "Test company" on carrier approval, payments waiting for release and the Load Board card.
   Only staff get the `testCompany` field (`rbacResponses.ts`).
 
@@ -182,10 +183,19 @@ of `testCompaniesApart.test.ts`, both directions. You should see that test fail 
 - **The public trip routes guess the side from the sign-in, and a failed sign-in counts as real.** A test company
   member whose app sends no `x-organization-id` while in several companies sees real trips in the list; booking one
   is still refused (`bookShipment`). The app sends the header on every request.
-- **One person can still belong to a test and a real company** through a later invite; nothing blocks it yet. The
-  companies stay apart, but that person sees both sides.
+- **One person can still be invited into both a test and a real company.** Nothing blocks it; staff are only told
+  not to, on the Test companies card. The companies stay apart, but that person sees both sides and can carry what
+  they see from one to the other.
+- **OPS staff cannot find test trips when booking for a test shipper.** Their own side is real, so the trip list and
+  Match search show them real trips only. A test shipper's booking has to be made signed in as that shipper.
 - **A test carrier's ledger lines stay ACCRUED forever.** The payout run skips them, so they show as unpaid earnings
   to the test carrier's owner. That is expected; never mark them paid by hand.
+- **Staff dashboards and metrics outside the three labelled cards count test companies, unlabelled.** Only carrier
+  approval, payments waiting for release and the Load Board card say "Test company"; every other count or total
+  includes test activity, so it overstates real use until someone filters it.
+- **An OPS e-way bill check on a test shipment still goes to the real government service.** The check card sends
+  staff to `ewaybillgst.gov.in` (unless `EWAY_DEMO_PORTAL=1`) with no test label, so a test bill's pretend details
+  come back not found there. That is expected, and staff time spent checking it is wasted.
 
 - **The fake page in `apps/api/test/fakePage.ts` does not read markup.** Ids from a page's HTML become empty stand-ins,
   and properties given through `element(tag, { value })` are only attributes there. Set `value` and `checked` as

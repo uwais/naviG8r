@@ -87,9 +87,9 @@ test("quotes and trip search refuse a weight outside the allowed range", () => {
   const store = createStore();
   carrierWithTrip(store);
   for (const weightKg of BAD_KG) {
-    assert.throws(() => quoteShipmentMarketplace(store, { weightKg: weightKg as number, testCompanies: false }), /invalid_weightKg/);
+    assert.throws(() => quoteShipmentMarketplace(store, { weightKg: weightKg as number, shipperIsTestCompany: false }), /invalid_weightKg/);
     assert.throws(
-      () => customerEligibleAnchorTripsPhaseA(store, { pickup: GURGAON, drop: JAIPUR, weightKg: weightKg as number, testCompanies: false }),
+      () => customerEligibleAnchorTripsPhaseA(store, { pickup: GURGAON, drop: JAIPUR, weightKg: weightKg as number, shipperIsTestCompany: false }),
       /invalid_weightKg/,
     );
   }

@@ -28,7 +28,7 @@ export function serializeResponse(value: unknown): unknown {
     if (p?.roles.includes("CARRIER")) keys.push("readyToAccept");
     if (p?.roles.some(r => ["CARRIER", "FINANCE"].includes(r))) keys.push("netToCarrierPaise");
     if (p?.roles.includes("FINANCE")) keys.push("commissionPaise", "paymentId");
-    // Set only by the payments waiting for release list, for staff. A test company is never told it is one.
+    // Set only by the payments waiting for release list, for staff. The flag itself is sent only to staff.
     if (p?.internal) keys.push("testCompany");
     const ewayBill = ewayBillForRoles(v.ewayBill as EwayBill | undefined, p?.roles ?? []);
     // Everyone who may read the shipment may see its delivery photos (owner, 22 Oct 2026). Only which photos there

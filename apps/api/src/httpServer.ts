@@ -1320,7 +1320,7 @@ export async function createApp(options: {
           pickup: { lat: pickupLat, lng: pickupLng },
           drop: { lat: dropLat, lng: dropLng },
           weightKg,
-          testCompanies: viewerIsTestCompany(req, store),
+          shipperIsTestCompany: viewerIsTestCompany(req, store),
         }).map((row) => ({
           ...row,
           trip: tripForPublicListing(store, row.trip),
@@ -1488,7 +1488,7 @@ export async function createApp(options: {
           pickup: body?.pickup,
           drop: body?.drop,
           anchorTripId,
-          testCompanies: isTestCompany(store, authorizationContext.getStore()?.principal?.organizationId),
+          shipperIsTestCompany: isTestCompany(store, authorizationContext.getStore()?.principal?.organizationId),
         });
         return json(res, 200, { quote });
       }

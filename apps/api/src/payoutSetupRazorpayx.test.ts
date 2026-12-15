@@ -66,3 +66,40 @@ test("real payouts: a blank account number is refused in plain words", async () 
       err.extra.detail === "Bank account number is required.",
   );
 });
+
+function countFetchCalls(t: { after: (fn: () => void) => void }) {
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: unknown) => {
+    calls.push(String(input));
+    const id = String(input).endsWith("/contacts") ? "cont_test" : "fa_test";
+    return new Response(JSON.stringify({ id }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  return calls;
+}
+
+const bankDetails = { accountHolderName: "Ravi Kumar", ifsc: "HDFC0001234", accountNumber: "1234567890" };
+
+test("real payouts: a test carrier saving bank details makes no RazorpayX call", async (t) => {
+  const calls = countFetchCalls(t);
+  const { store, onboard } = carrierOwner();
+  store.organizations.set(onboard.org.id, { ...store.organizations.get(onboard.org.id)!, testCompany: true });
+
+  const setup = await pilotSubmitPayoutSetup(store, onboard.user.id, { orgId: onboard.org.id, ...bankDetails });
+
+  assert.deepEqual(calls, []);
+  assert.equal(setup.org.payoutFundAccountId, undefined);
+  assert.equal(setup.org.kycStatus, "SUBMITTED");
+});
+
+test("real payouts: a real carrier saving bank details still calls RazorpayX", async (t) => {
+  const calls = countFetchCalls(t);
+  const { store, onboard } = carrierOwner();
+
+  await pilotSubmitPayoutSetup(store, onboard.user.id, { orgId: onboard.org.id, ...bankDetails });
+
+  assert.ok(calls.length > 0);
+});

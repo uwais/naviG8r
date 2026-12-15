@@ -15,7 +15,8 @@ import { createCarrierCompany, reason as requireReasonCode } from "./dashboard.t
 import type { StaffReply, StaffWriteLimit } from "./platformStaff.ts";
 
 export type TestCompanyRow = {
-  organizationId: string; companyName: string; kind: "SHIPPER" | "CARRIER"; ownerName: string; ownerPhone: string;
+  organizationId: string; companyName: string; kind: "SHIPPER" | "CARRIER"; ownerName: string;
+  ownerCountryCode: string; ownerPhoneLastFour: string;
   /** Carriers only: shippers need no approval. */
   approved?: boolean;
 };
@@ -23,16 +24,22 @@ export type TestCompanyRow = {
 // The membership each creation path gives the owner: shipper sign-up's admin, staff onboarding's carrier owner.
 const OWNER_ROLES = ["CUSTOMER_ADMIN", "OWNER"];
 
-function testCompanyRow(store: Store, org: Organization): TestCompanyRow {
+function ownerOf(store: Store, org: Organization) {
   const ownerMembership = [...store.memberships.values()].find((m) => m.orgId === org.id && OWNER_ROLES.includes(m.role));
-  const owner = ownerMembership ? store.users.get(ownerMembership.userId) : undefined;
+  return ownerMembership ? store.users.get(ownerMembership.userId) : undefined;
+}
+
+function testCompanyRow(store: Store, org: Organization): TestCompanyRow {
+  const owner = ownerOf(store, org);
   const carrier = org.kind !== "CUSTOMER";
   return {
     organizationId: org.id,
     companyName: org.displayName,
     kind: carrier ? "CARRIER" : "SHIPPER",
     ownerName: owner?.fullName ?? "",
-    ownerPhone: owner ? `${storedCountryCode(owner.countryCode)} ${owner.phone}` : "",
+    // Only the last four digits, as for staff: the list needs to tell owners apart, not to call them.
+    ownerCountryCode: owner ? storedCountryCode(owner.countryCode) : "",
+    ownerPhoneLastFour: owner?.phone.slice(-4) ?? "",
     ...(carrier ? { approved: org.kycStatus === "APPROVED" } : {}),
   };
 }
@@ -51,7 +58,7 @@ export function listTestCompanies(store: Store): TestCompanyRow[] {
 }
 
 /** Body { kind: "SHIPPER" | "CARRIER", companyName, ownerName, countryCode, phone }; the reason comes as x-reason-code. */
-export function createTestCompany(store: Store, input: Record<string, unknown>, consumeStaffWrite: StaffWriteLimit): TestCompanyRow {
+export function createTestCompany(store: Store, input: Record<string, unknown>, consumeStaffWrite: StaffWriteLimit): TestCompanyRow & { ownerPhone: string } {
   requireAdmin(store);
   // Every check comes before anything is made, so a refused request leaves nothing behind and uses no staff write.
   requireReasonCode();
@@ -72,7 +79,9 @@ export function createTestCompany(store: Store, input: Record<string, unknown>, 
   const created: Organization = { ...org, testCompany: true };
   store.organizations.set(created.id, created);
   recordAudit(store, "TEST_COMPANY_CREATED", "organization", created.id, "ABSENT", "TEST");
-  return testCompanyRow(store, created);
+  // The full number goes back once, for the success line the admin reads out to whoever holds the phone.
+  const owner = ownerOf(store, created);
+  return { ...testCompanyRow(store, created), ownerPhone: owner ? `${storedCountryCode(owner.countryCode)} ${owner.phone}` : "" };
 }
 
 /** GET and POST /v1/ops/test-companies; answers undefined for any other route. */
