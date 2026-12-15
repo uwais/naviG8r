@@ -178,8 +178,9 @@ of `testCompaniesApart.test.ts`, both directions. You should see that test fail 
 
 ## Gotchas learned the hard way
 
-- **A test company is not marked in anything it reads.** Only staff get `testCompany` in replies (`rbacResponses.ts`),
-  so the app cannot show a "test" banner today; adding one needs a serializer change, on purpose.
+- **Only staff get the `testCompany` flag** (`rbacResponses.ts`), so the app cannot show a "test" banner today; adding
+  one needs a serializer change, on purpose. A test shipper can still tell: its booking replies show the pretend
+  (MOCK) payment provider.
 - **The public trip routes guess the side from the sign-in, and a failed sign-in counts as real.** A test company
   member whose app sends no `x-organization-id` while in several companies sees real trips in the list; booking one
   is still refused (`bookShipment`). The app sends the header on every request.
