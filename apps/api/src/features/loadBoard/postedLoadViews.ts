@@ -7,6 +7,7 @@ import { isActiveEntity } from "../../softDelete.ts";
 import { tripForPublicListing } from "../../services.ts";
 import { UNPAID_BOOKING_WINDOW_MS } from "../../unpaidBookingExpiry.ts";
 import type { Store } from "../../store.ts";
+import { isTestCompany } from "../../testCompanies.ts";
 import type { AnchorTrip } from "../../types.ts";
 import type { PostedLoad } from "./postedLoad.ts";
 
@@ -79,6 +80,7 @@ export function loadForOps(store: Store, load: PostedLoad) {
     id: load.id,
     shipperOrgId: load.shipperOrgId,
     shipperName: store.organizations.get(load.shipperOrgId)?.displayName ?? "",
+    ...(isTestCompany(store, load.shipperOrgId) ? { testCompany: true } : {}),
     fromCity: load.from.city,
     toCity: load.to.city,
     weightKg: load.weightKg,

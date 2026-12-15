@@ -5,6 +5,7 @@
 import { AuthorizationError, effectivePermissions, legacyRoles, principalFor, type Principal } from "../../rbac.ts";
 import { isActiveEntity } from "../../softDelete.ts";
 import type { Store } from "../../store.ts";
+import { sameSide } from "../../testCompanies.ts";
 import type { Notification } from "../../types.ts";
 
 /** The carrier office: whoever may name a trip's truck and driver ("CARRIER" is the legacy role string). */
@@ -56,5 +57,6 @@ export function postedLoadNoticeStillTheirs(store: Store, notification: Notifica
   if (notification.data?.audience === "SHIPPER") {
     return notification.recipientOrgId === load.shipperOrgId && isShipperMember(store, notification.recipientUserId, notification.recipientOrgId);
   }
-  return isApprovedCarrierOffice(store, notification.recipientUserId, notification.recipientOrgId);
+  // Only the load's own side (test or real) is ever alerted; checked again here so no notice crosses by any path.
+  return isApprovedCarrierOffice(store, notification.recipientUserId, notification.recipientOrgId) && sameSide(store, notification.recipientOrgId, load.shipperOrgId);
 }

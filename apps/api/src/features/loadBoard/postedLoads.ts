@@ -8,6 +8,7 @@ import { ApiError } from "../../services.ts";
 import { AuthorizationError, principalFor, recordAudit } from "../../rbac.ts";
 import { isActiveEntity } from "../../softDelete.ts";
 import type { Store } from "../../store.ts";
+import { sameSide } from "../../testCompanies.ts";
 import { alertCarriersOfNewLoad } from "./loadAlerts.ts";
 import { requireBoardViewer, requirePostingShipper } from "./loadBoardAudience.ts";
 import { MAX_OPEN_LOADS_PER_SHIPPER, MAX_POSTS_PER_USER_PER_HOUR, type PostedLoad } from "./postedLoad.ts";
@@ -60,11 +61,11 @@ export function withdrawLoad(store: Store, loadId: string, nowUtcMs = Date.now()
   return loadForShipper(store, withdrawn);
 }
 
-/** Open loads of active shipper companies only, the soonest pickup first. */
+/** Open loads of active shipper companies on the viewer's side (test or real) only, the soonest pickup first. */
 export function listBoard(store: Store) {
-  requireBoardViewer(store);
+  const viewer = requireBoardViewer(store);
   return [...store.postedLoads.values()]
-    .filter((load) => load.state === "OPEN" && isActiveEntity(store.organizations.get(load.shipperOrgId)))
+    .filter((load) => load.state === "OPEN" && isActiveEntity(store.organizations.get(load.shipperOrgId)) && sameSide(store, load.shipperOrgId, viewer.organizationId))
     .sort((a, b) => a.earliestPickupDate.localeCompare(b.earliestPickupDate) || a.postedAtUtcMs - b.postedAtUtcMs || a.id.localeCompare(b.id))
     .map(loadForCarrier);
 }

@@ -45,7 +45,7 @@ test("computeFreightGrossPaise — prefers shipmentKm over laneKm", () => {
 test("quoteShipmentMarketplace — rejects partial pickup/drop", () => {
   const store = createStore();
   assert.throws(
-    () => quoteShipmentMarketplace(store, { weightKg: 10, pickup: { lat: 1, lng: 2 } }),
+    () => quoteShipmentMarketplace(store, { weightKg: 10, pickup: { lat: 1, lng: 2 }, shipperIsTestCompany: false }),
     (e: unknown) =>
       e instanceof ApiError && e.message === "pickup_drop_both_required",
   );

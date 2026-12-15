@@ -63,7 +63,7 @@ test("the redesigned page has no by-ID roles form, and Add staff comes before th
   assert.equal(html.includes('id="addStaffADMIN"'), false, "Admin is given from the list, not the add form");
 });
 
-test("the page is two tabs, Work and Staff, with the staff card alone in Staff", async t => {
+test("the page is two tabs, Work and Staff, with the staff and test company cards in Staff", async t => {
   const f = await httpFixture(t);
   const html = await (await fetch(f.base + "/admin")).text();
   assert.match(html, /<div id="tabs" class="tabs" role="tablist" aria-label="[^"]+" hidden>/);
@@ -76,6 +76,7 @@ test("the page is two tabs, Work and Staff, with the staff card alone in Staff",
     assert.ok(at > work && at < staff, `${id} is in Work`);
   }
   assert.ok(html.indexOf('<section id="staff"') > staff, "the staff card is in Staff");
+  assert.ok(html.indexOf('<section id="testCompanies"') > staff, "the test company card is in Staff");
   assert.equal(html.includes('<a class="jump" href="#staff">'), false, "the Staff tab replaces the jump link");
 });
 

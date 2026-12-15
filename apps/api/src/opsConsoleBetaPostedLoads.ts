@@ -46,7 +46,7 @@ function postedLoadRow(load) {
   return element('div', { class: 'row top', 'aria-label': 'Posted load ' + load.id },
     element('div', { class: 'stack grow' },
       element('div', { class: 'row center' }, element('strong', { text: load.fromCity + ' to ' + load.toCity + ', ' + load.weightKg.toLocaleString('en-IN') + ' kg' }), element('span', { class: 'id', text: load.id })),
-      element('span', { class: 'caption', text: (load.shipperName || load.shipperOrgId) + ' · pickup ' + pickupWindow + ' · ' + times }),
+      element('span', { class: 'caption', text: (load.testCompany ? 'Test company · ' : '') + (load.shipperName || load.shipperOrgId) + ' · pickup ' + pickupWindow + ' · ' + times }),
       element('span', { class: 'caption', text: routes + (load.booking ? ' · booked as shipment ' + load.booking.shipmentId : '') })),
     statusTag(postedLoadStateWords[load.state] || ['State not recognised', 'problem']));
 }

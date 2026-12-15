@@ -5,6 +5,7 @@ import { tripCancelMarkup, tripCancelScript } from "./opsConsoleBetaTripCancels.
 import { podPhotoMarkup, podPhotoScript } from "./opsConsoleBetaPodPhotos.ts";
 import { postedLoadMarkup, postedLoadScript } from "./opsConsoleBetaPostedLoads.ts";
 import { staffMarkup, staffScript } from "./opsConsoleBetaStaff.ts";
+import { testCompanyMarkup, testCompanyScript } from "./opsConsoleBetaTestCompanies.ts";
 import { tabBarMarkup, tabScript } from "./opsConsoleBetaTabs.ts";
 import { firebaseSignInMarkup, firebaseSignInPolicySources, firebaseSignInScript, phoneForSignInScript, staffCountryOptions, staffSignInNotSetUpMarkup, type SignInElementIds, type StaffSignIn } from "./staffSignIn.ts";
 
@@ -14,7 +15,7 @@ import { firebaseSignInMarkup, firebaseSignInPolicySources, firebaseSignInScript
  * Built from the "NaviG8r ops console" design on the NaviG8r design system; token names match that system.
  *
  * Over 500 lines because markup and script are one screen: every element id the script reads is defined
- * here, or in opsConsoleBetaEwayBills.ts, opsConsoleBetaTripCancels.ts, opsConsoleBetaPodPhotos.ts, opsConsoleBetaPostedLoads.ts, opsConsoleBetaStaff.ts or opsConsoleBetaTabs.ts, which are pasted in with it, and splitting them would leave each half unreadable without the other. The stylesheet lives apart.
+ * here, or in opsConsoleBetaEwayBills.ts, opsConsoleBetaTripCancels.ts, opsConsoleBetaPodPhotos.ts, opsConsoleBetaPostedLoads.ts, opsConsoleBetaStaff.ts, opsConsoleBetaTestCompanies.ts or opsConsoleBetaTabs.ts, which are pasted in with it, and splitting them would leave each half unreadable without the other. The stylesheet lives apart.
  */
 export function opsConsoleBetaHtml(signIn: StaffSignIn): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -115,7 +116,7 @@ const markup = (signInSection: string) => `
     </section>${tripCancelMarkup}${ewayBillMarkup}${postedLoadMarkup}
   </div>
   </div>
-  <div id="staffPanel" class="sections" role="tabpanel" aria-labelledby="tabStaff" hidden>${staffMarkup}
+  <div id="staffPanel" class="sections" role="tabpanel" aria-labelledby="tabStaff" hidden>${staffMarkup}${testCompanyMarkup}
   </div>
   </main>
 </div>
@@ -339,7 +340,7 @@ function carrierCard(carrier) {
   const actions = element('div', { class: 'row center' }, approve, element('div', { class: 'grow' }), reject);
   const picker = element('div', { class: 'row', hidden: true });
   const result = element('div', { id: cardId + '-result' });
-  const meta = [kindWords[carrier.kind], 'joined ' + dateIST(carrier.createdAtUtcMs)].filter(Boolean).join(' · ');
+  const meta = [kindWords[carrier.kind], carrier.testCompany && 'Test company', 'joined ' + dateIST(carrier.createdAtUtcMs)].filter(Boolean).join(' · ');
   if (own) for (const button of [approve, reject]) { button.disabled = true; button.setAttribute('aria-describedby', ownId); }
   const choose = decision => {
     const approving = decision === 'APPROVED';
@@ -504,7 +505,7 @@ function paymentRow(shipment, showAmounts) {
   }
   return element('tr', {},
     element('td', {}, element('span', { class: 'id', text: shipment.id }), route ? element('div', { class: 'caption', text: route }) : null),
-    element('td', {}, element('span', { class: 'id', text: shipment.carrierId })),
+    element('td', {}, element('span', { class: 'id', text: shipment.carrierId }), shipment.testCompany ? element('div', { class: 'caption', text: 'Test company' }) : null),
     status, proof,
     showAmounts ? element('td', { class: 'num', text: Number.isFinite(shipment.netToCarrierPaise) ? rupees(shipment.netToCarrierPaise) : '' }) : null,
     action);
@@ -666,7 +667,7 @@ async function loadWorkspace() {
   byId('notice').hidden = true;
   showTabs(can('user.role_manage'));
   byId('tools').hidden = byId('sections').hidden = false;
-  await Promise.all([loadCarriers(), loadPayments(), loadTripCancels(), loadStaff(), loadEwayBills(), loadPostedLoads()]);
+  await Promise.all([loadCarriers(), loadPayments(), loadTripCancels(), loadStaff(), loadTestCompanies(), loadEwayBills(), loadPostedLoads()]);
 }
 
 // A second click while a sign-in is still running would try the same code again and fail confusingly.
@@ -709,7 +710,7 @@ ${ewayBillScript}
 ${tripCancelScript}
 ${podPhotoScript}
 ${postedLoadScript}
-${staffScript}
+${staffScript}${testCompanyScript}
 ${tabScript}
 byId('legend').append(...[['Done', 'good'], ['Someone must act', 'attention'], ['Blocked or failed', 'problem'], ['In progress', 'info']].map(statusTag));
 if (!token) byId('signin').hidden = false;
