@@ -656,6 +656,9 @@ function cascadeDeactivateOrganization(
   for (const s of store.shipments.values()) {
     if (s.carrierId === orgId || s.customerOrgId === orgId) {
       shipmentIds.push(s.id);
+      // A customer-org cascade leaves the carrier's trip live. Free the kilograms this
+      // booking still holds, or the trip stays FULL and cannot be cancelled or rebooked.
+      if (isActiveEntity(s)) releaseTripSpaceHeldBy(store, s);
       store.shipments.set(s.id, markInactive(s, at, reason));
     }
   }
@@ -1903,8 +1906,21 @@ function shipmentsOnAnchorTrip(store: Store, tripId: string): Shipment[] {
   return [...store.shipments.values()].filter((s) => s.anchorTripId === tripId);
 }
 
+function shipmentHoldsTripSpace(shipment: Shipment): boolean {
+  return isActiveEntity(shipment) && (shipment.status === "BOOKED" || shipment.status === "PENDING_CARRIER_ACCEPT");
+}
+
+function releaseTripSpaceHeldBy(store: Store, shipment: Shipment): void {
+  if (!shipmentHoldsTripSpace(shipment)) return;
+  const trip = store.anchorTrips.get(shipment.anchorTripId);
+  if (!trip || !isActiveEntity(trip)) return;
+  const reservedKg = Math.max(0, trip.reservedKg - shipment.weightKg);
+  const status = trip.status === "FULL" && reservedKg < trip.capacityKg ? "OPEN" : trip.status;
+  store.anchorTrips.set(trip.id, { ...trip, reservedKg, status });
+}
+
 function anchorTripHasActiveShipments(shipments: Shipment[]): boolean {
-  return shipments.some((s) => s.status === "BOOKED" || s.status === "PENDING_CARRIER_ACCEPT");
+  return shipments.some(shipmentHoldsTripSpace);
 }
 
 /**
