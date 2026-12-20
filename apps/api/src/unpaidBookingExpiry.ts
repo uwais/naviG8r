@@ -1,6 +1,7 @@
 import type { Shipment } from "./types.ts";
 import type { Store } from "./store.ts";
 import { emitIntegrationEvent } from "./integrationWebhooks.ts";
+import { isActiveEntity } from "./softDelete.ts";
 
 /** How long the shipper is told they have to pay before the booking closes. */
 export const UNPAID_BOOKING_WINDOW_MS = 30 * 60 * 1000;
@@ -23,6 +24,7 @@ export const HELD_PAYMENT_RETURN_DETAIL =
  * Returns true when it closed the booking now.
  */
 export function expireUnpaidBooking(store: Store, shipment: Shipment, now = Date.now()): boolean {
+  if (!isActiveEntity(shipment)) return false;
   if (shipment.status !== "PENDING_CARRIER_ACCEPT") return false;
   if (shipment.integrationConnectionId) return false;
   if (now < shipment.createdAtUtcMs + UNPAID_BOOKING_CLOSES_AFTER_MS) return false;

@@ -656,7 +656,10 @@ function cascadeDeactivateOrganization(
   for (const s of store.shipments.values()) {
     if (s.carrierId === orgId || s.customerOrgId === orgId) {
       shipmentIds.push(s.id);
+      const wasActive = isActiveEntity(s);
       store.shipments.set(s.id, markInactive(s, at, reason));
+      // A booking that still held trip space must give it back. The carrier trip stays live when only the shipper is deactivated.
+      if (wasActive) releaseTripSpaceHeldByShipment(store, s);
     }
   }
   const shipmentIdSet = new Set(shipmentIds);
@@ -863,6 +866,13 @@ export function opsDeleteUser(
     deactivatedShipmentIds.push(...out.shipmentIds);
     deactivatedTripIds.push(...out.tripIds);
     deactivatedVehicleIds.push(...out.vehicleIds);
+  }
+  // Finance cannot cancel a tombstoned booking, so a cancel request whose last live booking just went must end here.
+  for (const trip of store.anchorTrips.values()) {
+    if (!isActiveEntity(trip) || trip.status !== "CANCEL_REQUESTED") continue;
+    if (tripHasBookings(store, trip.id)) continue;
+    store.anchorTrips.set(trip.id, { ...trip, status: "CANCELLED" });
+    auditAsUser(store, params.actingUserId, "TRIP_STATUS_CHANGED", "trip", trip.id, "CANCEL_REQUESTED", "CANCELLED");
   }
 
   store.users.set(userId, markInactive(user, at, reason));
@@ -1904,7 +1914,17 @@ function shipmentsOnAnchorTrip(store: Store, tripId: string): Shipment[] {
 }
 
 function anchorTripHasActiveShipments(shipments: Shipment[]): boolean {
-  return shipments.some((s) => s.status === "BOOKED" || s.status === "PENDING_CARRIER_ACCEPT");
+  return shipments.some((s) => isActiveEntity(s) && (s.status === "BOOKED" || s.status === "PENDING_CARRIER_ACCEPT"));
+}
+
+/** Waiting or accepted bookings still occupy kilograms until they are cancelled, expired, or tombstoned. */
+function releaseTripSpaceHeldByShipment(store: Store, shipment: Shipment): void {
+  if (shipment.status !== "PENDING_CARRIER_ACCEPT" && shipment.status !== "BOOKED") return;
+  const trip = store.anchorTrips.get(shipment.anchorTripId);
+  if (!trip || !isActiveEntity(trip)) return;
+  const reservedKg = Math.max(0, trip.reservedKg - shipment.weightKg);
+  const status: AnchorTripStatus = trip.status === "FULL" && reservedKg < trip.capacityKg ? "OPEN" : trip.status;
+  store.anchorTrips.set(trip.id, { ...trip, reservedKg, status });
 }
 
 /**
@@ -1913,7 +1933,7 @@ function anchorTripHasActiveShipments(shipments: Shipment[]): boolean {
  */
 export function bookingsOnTrip(store: Store, tripId: string): Shipment[] {
   return shipmentsOnAnchorTrip(store, tripId)
-    .filter((s) => anchorTripHasActiveShipments([s]))
+    .filter((s) => isActiveEntity(s) && anchorTripHasActiveShipments([s]))
     .sort((a, b) => a.createdAtUtcMs - b.createdAtUtcMs);
 }
 
