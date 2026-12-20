@@ -1,19 +1,22 @@
-import { internalUser } from "../test/fixtures.ts";
+import { asUser, internalUser, startTestTrip } from "../test/fixtures.ts";
 import { bookTestShipment, registerCompliantCarrier } from "../test/fixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createStore } from "./store.ts";
 import {
   ApiError,
-
+  acceptCarrierShipment,
+  completeAnchorTripAsPilot,
   grantOpsAdmin,
   inviteCarrierDriver,
   opsDeleteUser,
   publishAnchorTripAsPilotDriver,
+  registerCustomerOrgAdmin,
   registerCustomerUser,
-
 } from "./services.ts";
 import { isActiveEntity } from "./softDelete.ts";
+import { cancelTrip, requestTripCancel } from "./tripCancel.ts";
+import { expireUnpaidBookings } from "./unpaidBookingExpiry.ts";
 
 function grantOps(store: ReturnType<typeof createStore>, phone: string) {
   return internalUser(store, "ADMIN", `admin-${phone}`);
@@ -138,4 +141,133 @@ test("opsDeleteUser cannot delete self", () => {
     () => opsDeleteUser(store, { actingUserId: ops.userId, userId: ops.userId }),
     (e: unknown) => e instanceof ApiError && e.message === "cannot_delete_self",
   );
+});
+
+function bookedShipperTrip(store: ReturnType<typeof createStore>, phones: { carrier: string; shipper: string }) {
+  const driver = registerCompliantCarrier(store, {
+    fullName: "Live Carrier",
+    phone: phones.carrier,
+    orgDisplayName: "Live Cargo",
+    vehicleRegistrationNumber: `HR26${phones.carrier.slice(-4)}`,
+    vehicleClass: "MEDIUM",
+    vehicleCapacityKg: 4000,
+  });
+  const trip = publishAnchorTripAsPilotDriver(store, {
+    userId: driver.user.id,
+    orgId: driver.org.id,
+    originCity: "Gurugram",
+    destCity: "Jaipur",
+    windowStart: "2099-04-24T00:00:00+05:30",
+    windowEnd: "2099-04-25T23:59:59+05:30",
+    vehicleClass: "MEDIUM",
+    capacityKg: 1000,
+  });
+  const customer = registerCustomerOrgAdmin(store, {
+    fullName: "Live Shipper",
+    phone: phones.shipper,
+    orgDisplayName: "Live Ship Co",
+  });
+  const shipment = bookTestShipment(store, {
+    anchorTripId: trip.id,
+    customerOrgName: "Live Ship Co",
+    customerOrg: { id: customer.org.id, displayName: customer.org.displayName },
+    bookedByUserId: customer.user.id,
+    weightKg: 1000,
+    pickupAddress: "A",
+    dropAddress: "B",
+  });
+  acceptCarrierShipment(store, { shipmentId: shipment.id, userId: driver.user.id });
+  return { driver, trip, customer, shipment };
+}
+
+test("force-deactivating a shipper frees the live trip and lets the carrier finish", () => {
+  const store = createStore();
+  const ops = grantOps(store, "9000000041");
+  const { driver, trip, customer, shipment } = bookedShipperTrip(store, { carrier: "9000000042", shipper: "8000000043" });
+  assert.equal(store.anchorTrips.get(trip.id)?.status, "FULL");
+  assert.equal(store.anchorTrips.get(trip.id)?.reservedKg, 1000);
+
+  opsDeleteUser(store, { actingUserId: ops.userId, userId: customer.user.id, force: true });
+
+  assert.equal(isActiveEntity(store.shipments.get(shipment.id)), false);
+  assert.equal(store.anchorTrips.get(trip.id)?.reservedKg, 0);
+  assert.equal(store.anchorTrips.get(trip.id)?.status, "OPEN");
+  asUser(store, driver.user.id, () => cancelTrip(store, trip.id), driver.org.id);
+  assert.equal(store.anchorTrips.get(trip.id)?.status, "CANCELLED");
+});
+
+test("force-deactivating a shipper lets a started trip complete", () => {
+  const store = createStore();
+  const ops = grantOps(store, "9000000051");
+  const { driver, trip, customer, shipment } = bookedShipperTrip(store, { carrier: "9000000052", shipper: "8000000053" });
+  startTestTrip(store, shipment.id);
+
+  opsDeleteUser(store, { actingUserId: ops.userId, userId: customer.user.id, force: true });
+
+  const completed = asUser(
+    store,
+    driver.user.id,
+    () => completeAnchorTripAsPilot(store, { userId: driver.user.id, tripId: trip.id }),
+    driver.org.id,
+  );
+  assert.equal(completed.status, "COMPLETED");
+});
+
+test("force-deactivating the last shipper ends a cancel request Finance can no longer clear", () => {
+  const store = createStore();
+  const ops = grantOps(store, "9000000061");
+  const { driver, trip, customer } = bookedShipperTrip(store, { carrier: "9000000062", shipper: "8000000063" });
+  asUser(store, driver.user.id, () => requestTripCancel(store, trip.id, { reasonCode: "OTHER" }), driver.org.id);
+  assert.equal(store.anchorTrips.get(trip.id)?.status, "CANCEL_REQUESTED");
+
+  opsDeleteUser(store, { actingUserId: ops.userId, userId: customer.user.id, force: true });
+
+  assert.equal(store.anchorTrips.get(trip.id)?.status, "CANCELLED");
+  assert.equal(store.anchorTrips.get(trip.id)?.reservedKg, 0);
+});
+
+test("unpaid expiry does not free trip space a second time after the shipper is tombstoned", () => {
+  const store = createStore();
+  const ops = grantOps(store, "9000000071");
+  const driver = registerCompliantCarrier(store, {
+    fullName: "Expiry Carrier",
+    phone: "9000000072",
+    orgDisplayName: "Expiry Cargo",
+    vehicleRegistrationNumber: "HR26EXP1",
+    vehicleClass: "MEDIUM",
+    vehicleCapacityKg: 4000,
+  });
+  const trip = publishAnchorTripAsPilotDriver(store, {
+    userId: driver.user.id,
+    orgId: driver.org.id,
+    originCity: "Gurugram",
+    destCity: "Jaipur",
+    windowStart: "2099-04-24T00:00:00+05:30",
+    windowEnd: "2099-04-25T23:59:59+05:30",
+    vehicleClass: "MEDIUM",
+    capacityKg: 1000,
+  });
+  const customer = registerCustomerOrgAdmin(store, {
+    fullName: "Expiry Shipper",
+    phone: "8000000073",
+    orgDisplayName: "Expiry Ship Co",
+  });
+  const shipment = bookTestShipment(store, {
+    anchorTripId: trip.id,
+    customerOrgName: "Expiry Ship Co",
+    customerOrg: { id: customer.org.id, displayName: customer.org.displayName },
+    bookedByUserId: customer.user.id,
+    weightKg: 400,
+    pickupAddress: "A",
+    dropAddress: "B",
+  });
+  const payment = store.payments.get(shipment.paymentId)!;
+  store.payments.set(payment.id, { ...payment, provider: "RAZORPAY", status: "CREATED" });
+  store.shipments.set(shipment.id, { ...shipment, createdAtUtcMs: Date.now() - 41 * 60 * 1000 });
+
+  opsDeleteUser(store, { actingUserId: ops.userId, userId: customer.user.id, force: true });
+  assert.equal(store.anchorTrips.get(trip.id)?.reservedKg, 0);
+
+  expireUnpaidBookings(store);
+  assert.equal(store.anchorTrips.get(trip.id)?.reservedKg, 0);
 });
