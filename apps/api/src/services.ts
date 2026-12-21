@@ -653,15 +653,23 @@ function cascadeDeactivateOrganization(
   if (legacy) store.carriers.set(orgId, markInactive(legacy, at, reason));
 
   const shipmentIds: string[] = [];
+  const relatedShipmentIds = new Set<string>();
+  const keptPaymentShipmentIds = new Set<string>();
   for (const s of store.shipments.values()) {
     if (s.carrierId === orgId || s.customerOrgId === orgId) {
+      relatedShipmentIds.add(s.id);
+      // Proof of delivery is already in, and Finance still has to release the captured payment.
+      // Hiding that row makes the release a not-found and leaves the money with nobody to settle it.
+      if (s.status === "PENDING_RELEASE") {
+        keptPaymentShipmentIds.add(s.id);
+        continue;
+      }
       shipmentIds.push(s.id);
       store.shipments.set(s.id, markInactive(s, at, reason));
     }
   }
-  const shipmentIdSet = new Set(shipmentIds);
   for (const p of store.payments.values()) {
-    if (shipmentIdSet.has(p.shipmentId)) {
+    if (relatedShipmentIds.has(p.shipmentId) && !keptPaymentShipmentIds.has(p.shipmentId)) {
       store.payments.set(p.id, markInactive(p, at, reason));
     }
   }
@@ -675,9 +683,11 @@ function cascadeDeactivateOrganization(
   }
 
   for (const l of store.ledgerLines.values()) {
-    if (l.carrierId === orgId) {
-      store.ledgerLines.set(l.id, markInactive(l, at, reason));
-    }
+    if (l.carrierId !== orgId) continue;
+    // An unpaid earning still has to reach the weekly payout. The payout run skips inactive lines,
+    // so tombstoning one here would keep the carrier's money after the delivery is already done.
+    if (l.status === "ACCRUED") continue;
+    store.ledgerLines.set(l.id, markInactive(l, at, reason));
   }
 
   const vehicleIds: string[] = [];
