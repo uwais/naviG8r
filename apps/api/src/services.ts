@@ -841,21 +841,9 @@ export function opsDeleteUser(
     store.memberships.set(membershipKey(userId, m.orgId), markInactive(m, at, reason));
   }
 
+  // Shared orgs keep their trucks. A hired driver's truck is company property and may already
+  // be named on a live trip; tombstoning it would hide it from the fleet and from trip-fit checks.
   const deactivatedVehicleIds: string[] = [];
-  for (const orgId of keepOrgIds) {
-    if (orgId === PLATFORM_OPS_ORG_ID) continue;
-    for (const v of store.vehicles.values()) {
-      if (v.orgId !== orgId || !isActiveEntity(v)) continue;
-      const stillUsed = [...store.driverProfiles.values()].some(
-        (d) => isActiveEntity(d) && d.primaryVehicleId === v.id,
-      );
-      if (!stillUsed) {
-        deactivatedVehicleIds.push(v.id);
-        store.vehicles.set(v.id, markInactive(v, at, reason));
-      }
-    }
-  }
-
   const deactivatedShipmentIds: string[] = [];
   const deactivatedTripIds: string[] = [];
   for (const orgId of cascadeOrgIds) {

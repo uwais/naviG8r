@@ -14,6 +14,7 @@ import {
 
 } from "./services.ts";
 import { isActiveEntity } from "./softDelete.ts";
+import { assignedTruckNumber } from "./tripAssignmentRules.ts";
 
 function grantOps(store: ReturnType<typeof createStore>, phone: string) {
   return internalUser(store, "ADMIN", `admin-${phone}`);
@@ -113,7 +114,7 @@ test("opsDeleteUser deactivates membership only for shared fleet org", () => {
     vehicleCapacityKg: 5000,
   });
   const staff = registerCustomerUser(store, { fullName: "Staff Driver", phone: "9000000023" });
-  inviteCarrierDriver(store, owner.user.id, {
+  const hired = inviteCarrierDriver(store, owner.user.id, {
     orgId: owner.org.id,
     phone: staff.user.phone,
     role: "DRIVER",
@@ -126,9 +127,71 @@ test("opsDeleteUser deactivates membership only for shared fleet org", () => {
 
   assert.equal(out.cascadedOrgIds.length, 0);
   assert.ok(out.deactivatedMembershipOrgIds.includes(owner.org.id));
+  assert.equal(out.deactivatedVehicleIds.length, 0);
   assert.equal(isActiveEntity(store.organizations.get(owner.org.id)), true);
   assert.equal(isActiveEntity(store.users.get(owner.user.id)), true);
   assert.equal(isActiveEntity(store.users.get(staff.user.id)), false);
+  assert.equal(isActiveEntity(store.vehicles.get(owner.vehicle.id)), true);
+  assert.equal(isActiveEntity(store.vehicles.get(hired.vehicle.id)), true);
+});
+
+test("opsDeleteUser keeps a hired driver's truck on a live trip of a shared fleet", () => {
+  const store = createStore();
+  const ops = grantOps(store, "9000000041");
+  const owner = registerCompliantCarrier(store, {
+    fullName: "Owner",
+    phone: "9000000042",
+    orgDisplayName: "Live Fleet",
+    vehicleRegistrationNumber: "HR26LIVE1",
+    vehicleClass: "MEDIUM",
+    vehicleCapacityKg: 5000,
+  });
+  const staff = registerCustomerUser(store, { fullName: "Trip Driver", phone: "9000000043" });
+  const hired = inviteCarrierDriver(store, owner.user.id, {
+    orgId: owner.org.id,
+    phone: staff.user.phone,
+    role: "DRIVER",
+    vehicleRegistrationNumber: "HR26LIVE2",
+    vehicleClass: "SMALL",
+    vehicleCapacityKg: 1000,
+  });
+  const trip = publishAnchorTripAsPilotDriver(store, {
+    userId: owner.user.id,
+    orgId: owner.org.id,
+    originCity: "Gurugram",
+    destCity: "Jaipur",
+    windowStart: "2099-04-24T00:00:00+05:30",
+    windowEnd: "2099-04-25T23:59:59+05:30",
+    vehicleClass: "SMALL",
+    capacityKg: 800,
+  });
+  store.anchorTrips.set(trip.id, {
+    ...trip,
+    assignedVehicleId: hired.vehicle.id,
+    assignedDriverUserId: staff.user.id,
+  });
+  const truckNumberBefore = assignedTruckNumber(store, store.anchorTrips.get(trip.id));
+
+  const out = opsDeleteUser(store, { actingUserId: ops.userId, userId: staff.user.id });
+
+  const liveTrip = store.anchorTrips.get(trip.id);
+  assert.equal(out.deactivatedVehicleIds.length, 0);
+  assert.equal(isActiveEntity(store.vehicles.get(hired.vehicle.id)), true);
+  assert.equal(isActiveEntity(liveTrip), true);
+  assert.equal(liveTrip?.assignedVehicleId, hired.vehicle.id);
+  assert.equal(assignedTruckNumber(store, liveTrip), truckNumberBefore);
+
+  const another = publishAnchorTripAsPilotDriver(store, {
+    userId: owner.user.id,
+    orgId: owner.org.id,
+    originCity: "Gurugram",
+    destCity: "Delhi",
+    windowStart: "2099-05-24T00:00:00+05:30",
+    windowEnd: "2099-05-25T23:59:59+05:30",
+    vehicleClass: "SMALL",
+    capacityKg: 500,
+  });
+  assert.equal(another.vehicleClass, "SMALL");
 });
 
 test("opsDeleteUser cannot delete self", () => {
