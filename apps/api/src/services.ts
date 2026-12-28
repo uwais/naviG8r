@@ -2407,6 +2407,12 @@ export async function ensureRazorpayCapturedBeforePod(store: Store, shipmentId: 
       status: pay.status,
     });
   }
+  // An ERP-preauthorized booking is AUTHORIZED with no Razorpay order or payment: the partner already
+  // settled it, so Finance release records capture here and does not call Razorpay.
+  if (!pay.razorpayPaymentId && !pay.razorpayOrderId) {
+    store.payments.set(pay.id, { ...pay, status: "CAPTURED", updatedAtUtcMs: nowUtcMs() });
+    return;
+  }
   const pid = pay.razorpayPaymentId;
   if (!pid) throw new ApiError("payment_id_missing", {});
   await captureRazorpayPayment(pid, pay.amountPaise);
