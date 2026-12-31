@@ -6139,7 +6139,11 @@ List<RouteBase> driverFlowRoutes() {
                 builder: (_, __) => const DriverFleetInviteScreen()),
             GoRoute(
               path: "trip/:tripId/active",
+              // Keyed by the id, as the shipment routes are: go_router keeps one page per path
+              // pattern, so a notice's View to another trip would otherwise keep the first trip on
+              // screen while Start, Complete and location act on the new id.
               builder: (_, state) => DriverActiveTripScreen(
+                  key: ValueKey(state.pathParameters["tripId"]),
                   tripId: state.pathParameters["tripId"] ?? ""),
             ),
             GoRoute(
